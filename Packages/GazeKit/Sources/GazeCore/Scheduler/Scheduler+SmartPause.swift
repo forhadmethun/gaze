@@ -26,9 +26,10 @@ extension Scheduler {
 
     /// One tick in `deferred`: deferral and soft clocks, overtime nudge, cooldown, exit to a 15 s warning.
     mutating func updateDeferral(_ delta: TimeInterval) -> [Effect] {
-        if cooldownElapsed == nil { deferredSeconds += delta } // a reason was active up to the last tick
+        let present = awayStart == nil // away time is a natural break, not deferral
+        if present, cooldownElapsed == nil { deferredSeconds += delta } // a reason was active up to the last tick
         var expired = false
-        if let cap = settings.maxSoftDeferral, !softExhausted, hardReasons.isEmpty, !softReasons.isEmpty {
+        if present, let cap = settings.maxSoftDeferral, !softExhausted, hardReasons.isEmpty, !softReasons.isEmpty {
             softClock += delta
             if softClock >= cap { softExhausted = true; expired = true }
         }
@@ -65,6 +66,11 @@ extension Scheduler {
     }
 
     mutating func updateHoldOff(_ delta: TimeInterval) -> [Effect] {
+        if awayStart != nil { // locked mid hold-off: away crediting decides, as for any due while away
+            let fx = dismissWarning()
+            state = .working
+            return fx
+        }
         if !activeReasons.isEmpty { return enterDeferral() }
         holdOffElapsed += delta
         guard !holdOffActive || holdOffElapsed >= settings.holdOffCap else { return [] }

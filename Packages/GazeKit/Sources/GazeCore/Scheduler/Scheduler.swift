@@ -94,11 +94,11 @@ public struct Scheduler: Sendable {
         var fx: [Effect] = []
         switch command {
         case .startBreakNow:
-            guard isWorkPhase else { return [] }
+            guard canStartBreak else { return [] }
             let kind = nextBreakKind
             fx = beginBreak(makeBreak(kind, total: length(of: kind), source: .ui))
         case .customBreak(let seconds, let source):
-            guard isWorkPhase else { return [] }
+            guard canStartBreak else { return [] }
             let range: ClosedRange<TimeInterval> = switch source {
             case .schedule, .ui: 60...3600
             case .url, .intent: 60...1800
@@ -165,6 +165,12 @@ public struct Scheduler: Sendable {
         default: false
         }
     }
+
+    /// Deferred time is still work (overtime).
+    var accruesWork: Bool { if case .deferred = state { true } else { isWorkPhase } }
+
+    /// An explicit break request overrides Smart Pause and hold-off.
+    var canStartBreak: Bool { accruesWork || state == .holdingOff }
 
     /// Moves between working / warning / countdown / break from the time left (rule 3).
     mutating func updateWorkPhase() -> [Effect] {
@@ -277,7 +283,7 @@ public struct Scheduler: Sendable {
     mutating func beginBreak(_ info: BreakInfo) -> [Effect] {
         let fx = dismissWarning()
         state = .onBreak(info)
-        return fx + [.startBreak(info), .playSound(.breakStart)]
+        return fx + flushDeferral() + [.startBreak(info), .playSound(.breakStart)]
     }
 
     /// Ends the break. With `thenWork` false the caller sets the next state itself (stop, safe mode).

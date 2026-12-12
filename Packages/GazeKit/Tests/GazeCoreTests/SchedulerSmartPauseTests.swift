@@ -14,6 +14,20 @@ private func nudges(_ effects: [Effect]) -> [Effect] {
     effects.filter { if case .overtimeNudge = $0 { true } else { false } }
 }
 
+private func lock(_ h: Harness, _ base: Activity = .init()) -> Activity {
+    var a = base; a.events = [.init(kind: .lock, mono: h.mono)]; return a
+}
+private func unlock(_ h: Harness, _ base: Activity = .init()) -> Activity {
+    var a = base; a.events = [.init(kind: .unlock, mono: h.mono)]; return a
+}
+
+/// Balanced preset, deferred by a meeting for 50 s.
+private func deferredByZoom() -> Harness {
+    var h = Harness(settings: .preset(.balanced)); h.advance(1139)
+    h.advance(51, zoom)
+    return h
+}
+
 private let zoom = Activity(hardReasons: [.meeting(app: "zoom.us")])
 private let video = Activity(softReasons: [.video(app: "Safari")])
 private let videoAndZoom = Activity(hardReasons: [.meeting(app: "zoom.us")], softReasons: [.video(app: "Safari")])
@@ -154,5 +168,62 @@ struct SchedulerSmartPauseTests {
         #expect(nudges(h.advance(1, Activity(softReasons: [.deepFocus(app: "Xcode")]))) == [.overtimeNudge(minutes: 20)])
         var h2 = Harness(settings: .preset(.balanced)); h2.advance(1139)
         #expect(!h2.advance(1300, Activity(hardReasons: [.meeting(app: "zoom.us")])).contains { if case .overtimeNudge = $0 { true } else { false } })
+    }
+
+    @Test func breakNowAndCustomBreakOverrideDeferral() {
+        var h = deferredByZoom()
+        let e = h.send(.startBreakNow)
+        #expect(deferredRecords(e) == [.record(.deferred(50))]); #expect(startsBreak(e))
+        let rec = e.firstIndex(of: .record(.deferred(50))), start = e.firstIndex { if case .startBreak = $0 { true } else { false } }
+        if let rec, let start { #expect(rec < start) } // the deferral is recorded before the break begins
+        var h2 = deferredByZoom()
+        let e2 = h2.send(.customBreak(120, .ui))
+        #expect(deferredRecords(e2) == [.record(.deferred(50))]); #expect(startsBreak(e2))
+    }
+
+    @Test func breakNowAndCustomBreakOverrideHoldOff() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1199); h.advance(2, Activity(holdOff: true))
+        let e = h.send(.startBreakNow)
+        #expect(startsBreak(e)); #expect(e.contains(.hideCountdown)); #expect(deferredRecords(e).isEmpty)
+        var h2 = Harness(settings: .preset(.balanced)); h2.advance(1199); h2.advance(2, Activity(holdOff: true))
+        #expect(startsBreak(h2.send(.customBreak(120, .ui))))
+    }
+
+    @Test func lockDuringHoldOffIsAwayNotBreak() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1199)
+        h.advance(1, Activity(holdOff: true))
+        #expect(h.scheduler.state == .holdingOff)
+        var e = h.advance(1, lock(h))
+        #expect(e.contains(.hideCountdown))
+        e += h.advance(29)
+        e += h.advance(1, unlock(h))
+        #expect(!startsBreak(e))
+        #expect(e.contains(.record(.naturalBreak(.short, 30))))
+    }
+
+    @Test func deferralAndSoftClocksStopWhileAway() {
+        let focus = Activity(softReasons: [.deepFocus(app: "Xcode")])
+        // Credited away: the deferral is recorded without the away time.
+        var h = Harness(settings: .preset(.balanced)); h.advance(1139); h.advance(11, focus)
+        var e = h.advance(1, lock(h, focus)); e += h.advance(29, focus); e += h.advance(1, unlock(h, focus))
+        #expect(e.contains(.record(.naturalBreak(.short, 30))))
+        #expect(deferredRecords(e) == [.record(.deferred(10))])
+        #expect(deferredRecords(h.advance(5, focus)).isEmpty)
+        // Uncredited away: still deferred, and the soft clock skipped the away.
+        var h2 = Harness(settings: .preset(.balanced)); h2.advance(1139); h2.advance(11, focus)
+        h2.advance(1, lock(h2, focus)); h2.advance(9, focus); h2.advance(1, unlock(h2, focus))
+        #expect(h2.scheduler.state == .deferred([.deepFocus(app: "Xcode")]))
+        #expect(h2.scheduler.softClock == 11); #expect(h2.scheduler.deferredSeconds == 11)
+    }
+
+    @Test func deferralRecordedOnceWhenPausedOrStopped() {
+        var h = deferredByZoom()
+        var e = h.send(.pause(.minutes(15)))
+        e += h.advance(60, zoom)
+        #expect(deferredRecords(e) == [.record(.deferred(50))])
+        var h2 = deferredByZoom()
+        var e2 = h2.send(.stop)
+        e2 += h2.advance(60, zoom)
+        #expect(deferredRecords(e2) == [.record(.deferred(50))])
     }
 }

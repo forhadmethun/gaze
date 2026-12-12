@@ -55,7 +55,7 @@ extension Scheduler {
     mutating func beginAway(at t: TimeInterval, prev: TimeInterval) {
         let t = max(t, awayFloor)
         let counted = min(awayStart ?? prev, prev) // work up to here was already added
-        if isWorkPhase || state.phase == "deferred", t < counted { // deferred time is work too (overtime)
+        if accruesWork, t < counted {
             // shortcut: assumes the whole backdated window accrued work; wrong if a pause or hold-off sits inside it.
             activeWork = max(0, activeWork - (counted - t))
         }
