@@ -1,0 +1,184 @@
+import Foundation
+
+public enum SkipDifficulty: String, Codable, Sendable { case casual, balanced, hardcore }
+public enum PresetID: String, Codable, Sendable, CaseIterable { case balanced, deepFocus, eyeCare, wellness, classicStretch, custom }
+public enum MenuBarStyle: String, Codable, Sendable { case icon, text, iconAndText, progressRing }
+public enum MenuBarMode: String, Codable, Sendable { case untilBreak, sinceLastBreak }
+
+// Tasks 16-18 add fields to these three.
+public struct AppearanceSettings: Codable, Equatable, Sendable {
+    public static let `default` = AppearanceSettings()
+    public init() {}
+}
+public struct ContentSettings: Codable, Equatable, Sendable {
+    public static let `default` = ContentSettings()
+    public init() {}
+}
+public struct SoundSettings: Codable, Equatable, Sendable {
+    public static let `default` = SoundSettings()
+    public init() {}
+}
+
+public struct OfficeHours: Codable, Equatable, Sendable {
+    public var enabled: Bool
+    public var days: Set<Int> // 1 = Sun ... 7 = Sat
+    public var start: DateComponents // hour/minute only
+    public var end: DateComponents
+
+    public init(enabled: Bool, days: Set<Int>, start: DateComponents, end: DateComponents) {
+        self.enabled = enabled; self.days = days; self.start = start; self.end = end
+    }
+
+    public static let `default` = OfficeHours(
+        enabled: false, days: [2, 3, 4, 5, 6],
+        start: DateComponents(hour: 9, minute: 0), end: DateComponents(hour: 17, minute: 0))
+
+    private enum CodingKeys: String, CodingKey { case enabled, days, start, end }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = OfficeHours.default
+        enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? d.enabled
+        days = try c.decodeIfPresent(Set<Int>.self, forKey: .days) ?? d.days
+        start = try c.decodeIfPresent(DateComponents.self, forKey: .start) ?? d.start
+        end = try c.decodeIfPresent(DateComponents.self, forKey: .end) ?? d.end
+    }
+}
+
+public struct DeepFocusApp: Codable, Equatable, Sendable {
+    public enum Mode: String, Codable, Sendable { case open, foreground, foregroundFullscreen }
+    public var bundleID: String
+    public var mode: Mode
+    public init(bundleID: String, mode: Mode) { self.bundleID = bundleID; self.mode = mode }
+}
+
+public struct SmartPauseSettings: Codable, Equatable, Sendable {
+    public var meeting = true, video = true, fullscreen = true, deepFocus = true
+    public var videoFrontmostOnly = true
+    public var micIgnoreBundleIDs: [String]
+    public var cameraIgnoreDeviceIDs: [String]
+    public var videoHolderIgnore: [String]
+    public var deepFocusApps: [DeepFocusApp]
+
+    public init(
+        meeting: Bool = true, video: Bool = true, fullscreen: Bool = true, deepFocus: Bool = true,
+        videoFrontmostOnly: Bool = true,
+        micIgnoreBundleIDs: [String] = SmartPauseSettings.defaultMicIgnore,
+        cameraIgnoreDeviceIDs: [String] = [],
+        videoHolderIgnore: [String] = SmartPauseSettings.defaultVideoHolderIgnore,
+        deepFocusApps: [DeepFocusApp] = []
+    ) {
+        self.meeting = meeting; self.video = video; self.fullscreen = fullscreen; self.deepFocus = deepFocus
+        self.videoFrontmostOnly = videoFrontmostOnly
+        self.micIgnoreBundleIDs = micIgnoreBundleIDs; self.cameraIgnoreDeviceIDs = cameraIgnoreDeviceIDs
+        self.videoHolderIgnore = videoHolderIgnore; self.deepFocusApps = deepFocusApps
+    }
+
+    // Talon, Superwhisper, MacWhisper, Wispr Flow. Bundle ids not verified against the apps.
+    public static let defaultMicIgnore = [
+        "com.talonvoice.Talon", "com.superduper.superwhisper",
+        "com.goodsnooze.MacWhisper", "com.electron.wispr-flow",
+    ]
+    public static let defaultVideoHolderIgnore = [
+        "caffeinate", "com.if.Amphetamine", "info.marcel-dierkes.KeepingYouAwake",
+        "com.sindresorhus.Lungo", "powerd",
+    ]
+    public static let `default` = SmartPauseSettings()
+
+    private enum CodingKeys: String, CodingKey {
+        case meeting, video, fullscreen, deepFocus, videoFrontmostOnly
+        case micIgnoreBundleIDs, cameraIgnoreDeviceIDs, videoHolderIgnore, deepFocusApps
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = SmartPauseSettings()
+        meeting = try c.decodeIfPresent(Bool.self, forKey: .meeting) ?? d.meeting
+        video = try c.decodeIfPresent(Bool.self, forKey: .video) ?? d.video
+        fullscreen = try c.decodeIfPresent(Bool.self, forKey: .fullscreen) ?? d.fullscreen
+        deepFocus = try c.decodeIfPresent(Bool.self, forKey: .deepFocus) ?? d.deepFocus
+        videoFrontmostOnly = try c.decodeIfPresent(Bool.self, forKey: .videoFrontmostOnly) ?? d.videoFrontmostOnly
+        micIgnoreBundleIDs = try c.decodeIfPresent([String].self, forKey: .micIgnoreBundleIDs) ?? d.micIgnoreBundleIDs
+        cameraIgnoreDeviceIDs = try c.decodeIfPresent([String].self, forKey: .cameraIgnoreDeviceIDs) ?? d.cameraIgnoreDeviceIDs
+        videoHolderIgnore = try c.decodeIfPresent([String].self, forKey: .videoHolderIgnore) ?? d.videoHolderIgnore
+        deepFocusApps = try c.decodeIfPresent([DeepFocusApp].self, forKey: .deepFocusApps) ?? d.deepFocusApps
+    }
+}
+
+public struct GazeSettings: Codable, Equatable, Sendable {
+    public var schemaVersion = 1
+    public var preset: PresetID = .balanced
+    public var workInterval: TimeInterval = 1200, shortBreak: TimeInterval = 20
+    public var longBreak: TimeInterval? = nil, longEvery = 3
+    public var warnLead: TimeInterval = 60, countdownLead: TimeInterval = 5 // countdownLead is 5 or 10
+    public var difficulty: SkipDifficulty = .balanced
+    public var snoozeOptions: [TimeInterval] = [60, 300, 900], maxSnoozes = 3, snoozeOnlyDuringWarning = false
+    public var idleThreshold: TimeInterval = 180, cooldown: TimeInterval = 120
+    public var maxSoftDeferral: TimeInterval? = 1800, holdOffCap: TimeInterval = 60
+    public var officeHours = OfficeHours.default, tomorrowFallbackHour = 9
+    public var smartPause = SmartPauseSettings.default
+    public var menuBarStyle: MenuBarStyle = .iconAndText, menuBarMode: MenuBarMode = .untilBreak, hideMenuBarIcon = false
+    public var appearance = AppearanceSettings.default
+    public var content = ContentSettings.default
+    public var sounds = SoundSettings.default
+    public var showOnAllDisplays = true, launchAtLogin = false, onboardingDone = false
+
+    public init() {}
+
+    public func validated() -> GazeSettings {
+        var s = self
+        s.workInterval = max(workInterval, 60)
+        s.shortBreak = max(shortBreak, 5)
+        s.longBreak = longBreak.map { max($0, 30) }
+        s.longEvery = max(longEvery, 1)
+        s.snoozeOptions = snoozeOptions.map { max($0, 60) }
+        s.countdownLead = countdownLead == 10 ? 10 : 5
+        s.maxSnoozes = max(maxSnoozes, 0)
+        s.idleThreshold = max(idleThreshold, 30)
+        s.cooldown = max(cooldown, 0)
+        s.holdOffCap = max(holdOffCap, 0)
+        s.maxSoftDeferral = maxSoftDeferral.map { max($0, 60) }
+        return s
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, preset, workInterval, shortBreak, longBreak, longEvery, warnLead, countdownLead
+        case difficulty, snoozeOptions, maxSnoozes, snoozeOnlyDuringWarning, idleThreshold, cooldown
+        case maxSoftDeferral, holdOffCap, officeHours, tomorrowFallbackHour, smartPause
+        case menuBarStyle, menuBarMode, hideMenuBarIcon, appearance, content, sounds
+        case showOnAllDisplays, launchAtLogin, onboardingDone
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = GazeSettings()
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? d.schemaVersion
+        preset = try c.decodeIfPresent(PresetID.self, forKey: .preset) ?? d.preset
+        workInterval = try c.decodeIfPresent(TimeInterval.self, forKey: .workInterval) ?? d.workInterval
+        shortBreak = try c.decodeIfPresent(TimeInterval.self, forKey: .shortBreak) ?? d.shortBreak
+        longBreak = try c.decodeIfPresent(TimeInterval.self, forKey: .longBreak) ?? d.longBreak
+        longEvery = try c.decodeIfPresent(Int.self, forKey: .longEvery) ?? d.longEvery
+        warnLead = try c.decodeIfPresent(TimeInterval.self, forKey: .warnLead) ?? d.warnLead
+        countdownLead = try c.decodeIfPresent(TimeInterval.self, forKey: .countdownLead) ?? d.countdownLead
+        difficulty = try c.decodeIfPresent(SkipDifficulty.self, forKey: .difficulty) ?? d.difficulty
+        snoozeOptions = try c.decodeIfPresent([TimeInterval].self, forKey: .snoozeOptions) ?? d.snoozeOptions
+        maxSnoozes = try c.decodeIfPresent(Int.self, forKey: .maxSnoozes) ?? d.maxSnoozes
+        snoozeOnlyDuringWarning = try c.decodeIfPresent(Bool.self, forKey: .snoozeOnlyDuringWarning) ?? d.snoozeOnlyDuringWarning
+        idleThreshold = try c.decodeIfPresent(TimeInterval.self, forKey: .idleThreshold) ?? d.idleThreshold
+        cooldown = try c.decodeIfPresent(TimeInterval.self, forKey: .cooldown) ?? d.cooldown
+        // An explicit null (no cap) is kept; only a missing key takes the default.
+        maxSoftDeferral = c.contains(.maxSoftDeferral)
+            ? try c.decode(TimeInterval?.self, forKey: .maxSoftDeferral) : d.maxSoftDeferral
+        holdOffCap = try c.decodeIfPresent(TimeInterval.self, forKey: .holdOffCap) ?? d.holdOffCap
+        officeHours = try c.decodeIfPresent(OfficeHours.self, forKey: .officeHours) ?? d.officeHours
+        tomorrowFallbackHour = try c.decodeIfPresent(Int.self, forKey: .tomorrowFallbackHour) ?? d.tomorrowFallbackHour
+        smartPause = try c.decodeIfPresent(SmartPauseSettings.self, forKey: .smartPause) ?? d.smartPause
+        menuBarStyle = try c.decodeIfPresent(MenuBarStyle.self, forKey: .menuBarStyle) ?? d.menuBarStyle
+        menuBarMode = try c.decodeIfPresent(MenuBarMode.self, forKey: .menuBarMode) ?? d.menuBarMode
+        hideMenuBarIcon = try c.decodeIfPresent(Bool.self, forKey: .hideMenuBarIcon) ?? d.hideMenuBarIcon
+        appearance = try c.decodeIfPresent(AppearanceSettings.self, forKey: .appearance) ?? d.appearance
+        content = try c.decodeIfPresent(ContentSettings.self, forKey: .content) ?? d.content
+        sounds = try c.decodeIfPresent(SoundSettings.self, forKey: .sounds) ?? d.sounds
+        showOnAllDisplays = try c.decodeIfPresent(Bool.self, forKey: .showOnAllDisplays) ?? d.showOnAllDisplays
+        launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
+        onboardingDone = try c.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? d.onboardingDone
+    }
+}
