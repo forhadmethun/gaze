@@ -21,7 +21,9 @@ extension Scheduler {
         var returnAt: TimeInterval?
         for event in input.activity.events {
             if let start = event.kind.endsAway {
-                awayConditions.remove(start)
+                // Unlocked and in this session: no other condition can still hold, even if its end event was lost.
+                if event.kind == .unlock || event.kind == .sessionActive { awayConditions = [] }
+                else { awayConditions.remove(start) }
                 returnAt = max(returnAt ?? event.mono, event.mono)
             } else {
                 awayConditions.insert(event.kind)
@@ -60,6 +62,12 @@ extension Scheduler {
         awayStart = min(awayStart ?? t, t)
     }
 
+    /// Rule 13: away (lock or idle) that began during a break only counts from the break's end.
+    mutating func markBreakEnd(_ end: TimeInterval) {
+        awayFloor = end
+        awayStart = awayStart.map { max($0, end) }
+    }
+
     /// Credits a natural break for an away of `a` seconds (rule 2) and resumes work with the 15 s floor.
     mutating func endAway(_ a: TimeInterval) -> [Effect] {
         switch state {
@@ -68,13 +76,15 @@ extension Scheduler {
         }
         let kind: BreakKind? = if let long = settings.longBreak, a >= long { .long }
             else if a >= settings.shortBreak { .short } else { nil }
-        lastAway = AwayRecord(duration: a, credited: kind, undoable: kind != nil)
         var fx: [Effect] = []
-        if let kind {
+        if let kind { // only credited aways are recorded, so a short lock can't wipe out the undo
+            lastAway = AwayRecord(duration: a, credited: kind, undoable: true)
             preCredit = (activeWork, dueAtWork, cycleCount, snoozesUsed)
             cycleCount = kind == .long ? 0 : min(cycleCount + 1, settings.longEvery) // a pending long stays next
             resetWork()
             fx = [.record(.naturalBreak(kind, a)), .persist]
+            if case .deferred = state { state = .working } // the due break was just credited
+            if case .holdingOff = state { state = .working }
         }
         return isWorkPhase ? fx + resumeWork() : fx
     }

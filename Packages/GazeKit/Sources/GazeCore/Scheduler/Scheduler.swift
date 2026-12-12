@@ -6,7 +6,7 @@ public struct Scheduler: Sendable {
     /// Rule 3: a missed warning lead still gets at least this much warning.
     static let minWarning: TimeInterval = 15
 
-    public private(set) var state: SchedulerState
+    public internal(set) var state: SchedulerState // internal: the Scheduler+*.swift extensions set it
     var settings: GazeSettings
     let calendar: Calendar
     var dueAtWork: TimeInterval // active-work seconds at which the next break is due
@@ -48,15 +48,14 @@ public struct Scheduler: Sendable {
         case .working, .warning, .countdown:
             activeWork += work
             // A hang can jump past the whole warning window; still warn for at least 15 s.
-            fx += delta > Self.maxTickGap ? resumeWork() : updateWorkPhase()
+            if delta > Self.maxTickGap { dueAtWork = max(dueAtWork, activeWork + Self.minWarning) }
+            fx += updateWorkPhase()
         case .onBreak(var info):
             let breakEnd = prev + info.remaining
             info.remaining = max(0, info.remaining - delta)
             state = .onBreak(info)
             if info.remaining == 0 {
-                awayFloor = breakEnd
-                awayStart = awayStart.map { max($0, breakEnd) }
-                fx += finishBreak(.taken)
+                fx += finishBreak(.taken, endedAt: breakEnd)
             } else {
                 fx.append(.updateBreak(info))
             }
@@ -212,6 +211,7 @@ public struct Scheduler: Sendable {
             break
         case .onBreak(let info) where info.snoozable && !settings.snoozeOnlyDuringWarning:
             // No stats and no cycle advance: the same break comes back.
+            markBreakEnd(lastMono)
             fx = [.endBreak(.snoozed), .playSound(.breakEnd)]
         default:
             return []
@@ -255,10 +255,13 @@ public struct Scheduler: Sendable {
     }
 
     /// Ends the break. With `thenWork` false the caller sets the next state itself (stop, safe mode).
-    mutating func finishBreak(_ outcome: BreakOutcome, thenWork: Bool = true) -> [Effect] {
+    /// `endedAt` defaults to the last tick, for breaks ended by a command.
+    mutating func finishBreak(_ outcome: BreakOutcome, thenWork: Bool = true, endedAt: TimeInterval? = nil) -> [Effect] {
         guard case .onBreak(let info) = state else { return [] }
+        markBreakEnd(endedAt ?? lastMono)
         let fx: [Effect] = [.endBreak(outcome), .playSound(.breakEnd), .record(.breakEnded(info.kind, outcome, info.elapsed))]
         lastAway?.undoable = false // undo would now rewind past this break
+        preCredit = nil
         switch info.kind {
         case .short: cycleCount += 1; resetWork() // skipped breaks advance the counter too
         case .long: cycleCount = 0; resetWork()

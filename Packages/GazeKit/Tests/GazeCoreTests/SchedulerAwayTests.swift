@@ -47,7 +47,7 @@ struct SchedulerAwayTests {
         let e = h.advance(1, unlock(h))
         #expect(naturalBreaks(e).isEmpty)
         #expect(h.scheduler.activeWorkSeconds == 600)
-        #expect(h.scheduler.lastAway == AwayRecord(duration: 10, credited: nil, undoable: false))
+        #expect(h.scheduler.lastAway == nil) // only credited aways are recorded
         h.advance(5)
         #expect(h.scheduler.activeWorkSeconds == 605)
     }
@@ -197,5 +197,82 @@ struct SchedulerAwayTests {
         let e = h.advance(1, unlock(h)) + h.advance(13)
         #expect(naturalBreaks(e).isEmpty)
         #expect(e.contains(.endBreak(.taken)))
+    }
+
+    // MARK: - Review fixes
+
+    @Test func idleDuringCustomBreakEndedEarlyIsNotCreditedAgain() {
+        var h = Harness(settings: .preset(.balanced))
+        h.send(.customBreak(600, .ui))
+        for i in 1...500 { h.advance(1, Activity(idleSeconds: TimeInterval(i))) }
+        #expect(h.send(.endEarly).contains(.record(.breakEnded(.custom, .endedEarly, 500))))
+        #expect(naturalBreaks(h.advance(1, Activity(idleSeconds: 0))).isEmpty)
+    }
+
+    @Test func idleDuringLongBreakEndedEarlyIsNotCreditedAgain() {
+        var h = Harness(settings: .preset(.deepFocus)); takeBreaks(&h, 3)
+        h.advance(2700)
+        guard case .onBreak(let info) = h.scheduler.state, info.kind == .long else { Issue.record("no long break"); return }
+        for i in 1...240 { h.advance(1, Activity(idleSeconds: TimeInterval(i))) } // 80% of 300 s
+        #expect(h.send(.endEarly).contains(.endBreak(.endedEarly)))
+        #expect(naturalBreaks(h.advance(1, Activity(idleSeconds: 0))).isEmpty)
+        #expect(h.scheduler.nextBreakKind == .short)
+    }
+
+    @Test func idleAcrossSnoozedBreakIsNotCredited() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1030)
+        for i in 1...185 { h.advance(1, Activity(idleSeconds: TimeInterval(i))) } // break starts at idle 170, away at 180
+        guard case .onBreak = h.scheduler.state else { Issue.record("no break"); return }
+        #expect(h.send(.snooze(60)).contains(.endBreak(.snoozed)))
+        #expect(naturalBreaks(h.advance(1, Activity(idleSeconds: 0))).isEmpty)
+    }
+
+    @Test func hangDuringCountdownMovesBackToWarning() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1197)
+        #expect(h.scheduler.state == .countdown(3))
+        let e = h.jump(8, idle: 0)
+        #expect(e.contains(.hideCountdown))
+        #expect(!e.contains { if case .showToast = $0 { true } else { false } })
+        #expect(h.scheduler.state == .warning(secondsLeft: 15))
+    }
+
+    @Test func hangDuringWarningKeepsTheToast() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1150)
+        #expect(h.scheduler.state == .warning(secondsLeft: 50))
+        #expect(h.jump(7, idle: 0).isEmpty)
+        #expect(h.scheduler.state == .warning(secondsLeft: 43))
+    }
+
+    @Test func unlockEndsAwayEvenIfAnEndEventWasLost() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(600)
+        h.advance(1, Activity(events: [.init(kind: .screensaverStart, mono: h.mono), .init(kind: .lock, mono: h.mono)]))
+        h.advance(29)
+        #expect(h.advance(1, unlock(h)).contains(.record(.naturalBreak(.short, 30))))
+    }
+
+    @Test func uncreditedAwayKeepsTheCreditedRecordAndUndo() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(600)
+        h.advance(1, lock(h)); h.advance(29); h.advance(1, unlock(h))
+        h.advance(100)
+        h.advance(1, lock(h)); h.advance(9); h.advance(1, unlock(h))
+        #expect(h.scheduler.lastAway == AwayRecord(duration: 30, credited: .short, undoable: true))
+        h.send(.undoLastAway)
+        #expect(h.scheduler.activeWorkSeconds == 600)
+    }
+
+    @Test func undoIsGoneAfterATakenBreak() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(600)
+        h.advance(1, lock(h)); h.advance(29); h.advance(1, unlock(h))
+        takeBreaks(&h, 1)
+        #expect(h.send(.undoLastAway).isEmpty)
+        #expect(h.scheduler.secondsUntilDue == 1200)
+    }
+
+    @Test func creditWhileDeferredReturnsToWorking() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(600)
+        h.scheduler.state = .deferred([.video(app: "Safari")])
+        h.advance(1, lock(h)); h.advance(29)
+        #expect(h.advance(1, unlock(h)).contains(.record(.naturalBreak(.short, 30))))
+        #expect(h.scheduler.state == .working)
     }
 }
