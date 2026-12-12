@@ -17,7 +17,7 @@ let uncleanExitWindow: TimeInterval = 300
 /// Decides the launch and returns the unclean exits to store: the last 5 min, plus this launch when the last exit was unclean.
 public func decideLaunch(stored: StoredState?, now: Date, shortBreak: TimeInterval) -> (LaunchDecision, uncleanExits: [Date]) {
     guard let stored else { return (.fresh, []) }
-    var exits = stored.uncleanExits.filter { now.timeIntervalSince($0) <= uncleanExitWindow }
+    var exits = stored.uncleanExits.filter { (0...uncleanExitWindow).contains(now.timeIntervalSince($0)) } // future-dated: wall clock moved back
     if !stored.cleanExit { exits.append(now) }
     if exits.count >= 2, !stored.cleanExit { return (.safeMode, exits) }
     let s = stored.snapshot

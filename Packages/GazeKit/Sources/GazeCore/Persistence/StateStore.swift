@@ -17,6 +17,20 @@ public struct SchedulerSnapshot: Codable, Equatable, Sendable {
         self.cycleCount = cycleCount; self.snoozesUsed = snoozesUsed; self.breakInfo = breakInfo
         self.breakElapsed = breakElapsed; self.pausedUntil = pausedUntil; self.savedAt = savedAt
     }
+
+    /// Only the core fields are required, so an added or dropped field never sends the file to `.bad`.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        stateTag = try c.decode(String.self, forKey: .stateTag)
+        activeWork = try c.decode(TimeInterval.self, forKey: .activeWork)
+        dueAtWork = try c.decode(TimeInterval.self, forKey: .dueAtWork)
+        savedAt = try c.decode(Date.self, forKey: .savedAt)
+        cycleCount = try c.decodeIfPresent(Int.self, forKey: .cycleCount) ?? 0
+        snoozesUsed = try c.decodeIfPresent(Int.self, forKey: .snoozesUsed) ?? 0
+        breakInfo = try c.decodeIfPresent(BreakInfo.self, forKey: .breakInfo)
+        breakElapsed = try c.decodeIfPresent(TimeInterval.self, forKey: .breakElapsed)
+        pausedUntil = try c.decodeIfPresent(Date.self, forKey: .pausedUntil)
+    }
 }
 
 public struct StoredState: Codable, Equatable, Sendable {
@@ -25,6 +39,13 @@ public struct StoredState: Codable, Equatable, Sendable {
     public var uncleanExits: [Date]
     public init(snapshot: SchedulerSnapshot, cleanExit: Bool, uncleanExits: [Date]) {
         self.snapshot = snapshot; self.cleanExit = cleanExit; self.uncleanExits = uncleanExits
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        snapshot = try c.decode(SchedulerSnapshot.self, forKey: .snapshot)
+        cleanExit = try c.decodeIfPresent(Bool.self, forKey: .cleanExit) ?? false
+        uncleanExits = try c.decodeIfPresent([Date].self, forKey: .uncleanExits) ?? []
     }
 }
 

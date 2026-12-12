@@ -83,6 +83,19 @@ private func restored(_ launch: LaunchDecision, settings: GazeSettings = GazeSet
         #expect(d == .fresh && exits.isEmpty)
     }
 
+    @Test func futureExitsArePrunedAndWindowEdgeCounts() {
+        let s = snap(savedAt: now - 5)
+        let (d, exits) = decideLaunch(stored: stored(s, clean: false, exits: [now + 600]), now: now, shortBreak: 20)
+        #expect(d == .restore(s) && exits == [now])
+        let (d2, exits2) = decideLaunch(stored: stored(s, clean: false, exits: [now - 300]), now: now, shortBreak: 20)
+        #expect(d2 == .safeMode && exits2 == [now - 300, now])
+    }
+
+    @Test func futureSavedAtRestoresWithoutCredit() {
+        let s = snap(savedAt: now + 3600)
+        #expect(decideLaunch(stored: stored(s, clean: true), now: now, shortBreak: 20).0 == .restore(s))
+    }
+
     // MARK: - StateStore
 
     @Test func corruptStateIsFresh() throws {
@@ -102,6 +115,16 @@ private func restored(_ launch: LaunchDecision, settings: GazeSettings = GazeSet
         let s = stored(snap("paused", info: nil, paused: now + 900), clean: false, exits: [now - 30])
         try store.save(s)
         #expect(store.load() == s)
+    }
+
+    @Test func missingOptionalKeysStillDecode() throws {
+        let json = #"{"cleanExit":true,"snapshot":{"stateTag":"working","activeWork":300,"dueAtWork":1200,"savedAt":0}}"#
+        let dir = tempDir()
+        try Data(json.utf8).write(to: dir.appending(path: "state.json"))
+        let st = try #require(StateStore(directory: dir).load())
+        #expect(st.uncleanExits.isEmpty && st.cleanExit)
+        #expect(st.snapshot.cycleCount == 0 && st.snapshot.snoozesUsed == 0 && st.snapshot.activeWork == 300)
+        #expect(st.snapshot.breakInfo == nil && st.snapshot.pausedUntil == nil)
     }
 
     // MARK: - Snapshot and restore
