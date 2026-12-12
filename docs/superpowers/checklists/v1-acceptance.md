@@ -26,3 +26,18 @@ Run `make run` (Debug, "Gaze Dev").
 - [ ] Debug, then Force state, then Safe mode. The item is icon only. The popover shows "Gaze recovered from a crash. Resume?" and Resume restarts the countdown.
 - [ ] Set `"menuBarStyle": "progressRing"` in settings.json and relaunch. Expect a 14 pt ring that fills as work time passes. Then try `"icon"` (icon only) and `"text"` (text only).
 - [ ] VoiceOver reads the status item as "Gaze, <time>".
+
+## Task 10: break screen and safety (owner)
+
+Run `make run` (Debug, "Gaze Dev"), then ⌥-click, Debug, Short timers (work 30 s, break 10 s).
+Automated already (see task-10 report): emergency URL, watchdog abort, no break after relaunch, safe mode after two aborts, SIGTERM clean exit.
+
+- [ ] (a) With two displays, the break covers every display, including over a fullscreen Safari window. TextEdit keeps focus after the break and typing continues.
+- [ ] (b) Balanced: ⎋ does nothing for the first 5 s (Skip pill greyed), then skips. ⏎ ends the break once "End early" shows (80 % of the break).
+- [ ] (c) Hardcore (`"difficulty": "hardcore"` in settings.json, relaunch): a scheduled break shows no pills, and ⎋ and ⏎ do nothing.
+- [ ] (d) Holding ⌃⌥⌘⎋ for 3 s ends the break. A 1 s tap does not. No Force Quit window appears.
+- [ ] (e) Long-press the invisible 44×44 pt target 16 pt from the top-left corner. A halo appears after 1 s; at 5 s the break ends. Releasing early does nothing.
+- [ ] (g) Plug in or unplug an external display mid-break. Every screen stays covered, the countdown continues, and no panel is left on a removed screen.
+- [ ] The break fades in (0.6 s), and at the end shows "Welcome back" for 2 s, then fades out (0.4 s). Emergency exit removes it at once.
+- [ ] VoiceOver announces "Break started, 10 seconds" (Short timers) when the break begins.
+- [ ] A click on a pill works on the first click, while another app is frontmost.

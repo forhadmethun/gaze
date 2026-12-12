@@ -10,12 +10,14 @@ import os
     private let stateStore: StateStore
     private let hub: SignalHub
     private let runner: EffectRunner
-    private static let log = Logger(subsystem: "dev.gaze.Gaze", category: "engine")
+    private static let log = Logger(category: "engine")
     private var timer: DispatchSourceTimer?
     private var uncleanExits: [Date]
     private var lastSave: TimeInterval = 0
+    private var napGuard: NSObjectProtocol?
 
-    /// Debug menu: work 30 s, break 10 s, kept in memory only.
+    #if DEBUG
+    /// Debug menu: work 30 s, break 10 s, kept in memory only. Never compiled into Release.
     var shortTimers = false {
         didSet {
             var s = settings
@@ -26,6 +28,9 @@ import os
 
     /// The interval the ring is measured against.
     var workInterval: TimeInterval { shortTimers ? 30 : settings.workInterval }
+    #else
+    var workInterval: TimeInterval { settings.workInterval }
+    #endif
 
     /// Monotonic seconds from a fixed reference. ContinuousClock keeps counting through sleep, which away accounting needs.
     nonisolated static func mono() -> TimeInterval {
@@ -59,6 +64,7 @@ import os
         t.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.tick() } }
         t.resume()
         timer = t
+        updateNapGuard()
     }
 
     func send(_ command: Command) { run(scheduler.handle(command, at: input())) }
@@ -78,7 +84,22 @@ import os
 
     private func run(_ fx: [Effect]) {
         if fx.contains(.persist) { save(cleanExit: false) }
+        updateNapGuard()
         runner.run(fx)
+    }
+
+    /// App Nap drifts timers by minutes, so hold an activity whenever a break can come (spec §10).
+    private func updateNapGuard() {
+        let idle = switch scheduler.state {
+        case .stopped, .paused, .outsideOfficeHours, .safeMode: true
+        default: false
+        }
+        if !idle, napGuard == nil {
+            napGuard = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Break timer")
+        } else if idle, let g = napGuard {
+            ProcessInfo.processInfo.endActivity(g)
+            napGuard = nil
+        }
     }
 
     private func input(activity: Activity = Activity()) -> TickInput {

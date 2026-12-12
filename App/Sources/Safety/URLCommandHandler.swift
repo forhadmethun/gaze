@@ -1,0 +1,39 @@
+import Foundation
+import GazeCore
+import os
+
+/// `gaze://` commands (`gaze-dev://` in Debug). Values are clamped here or by the scheduler: URLs come from any app.
+@MainActor enum URLCommandHandler {
+    private static let log = Logger(category: "url")
+
+    static func handle(_ url: URL, engine: Engine) {
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func number(_ name: String) -> Double? { query.first { $0.name == name }?.value.flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } }
+        log.info("url \(url.absoluteString, privacy: .public)")
+        switch (url.host() ?? "", url.path()) {
+        case ("emergency", _): engine.send(.emergencyExit)
+        case ("break", _):
+            if let s = number("seconds") { engine.send(.customBreak(s, .url)) } else { engine.send(.startBreakNow) }
+        case ("pause", _):
+            if let m = number("minutes") { engine.send(.pause(.minutes(Int(min(max(m, 1), 1440))))) } else { engine.send(.pause(.indefinitely)) }
+        case ("resume", _): engine.send(.resume)
+        case ("status", _): log.info("status \(String(describing: engine.scheduler.state), privacy: .public)")
+        case ("presenting", _):
+            // shortcut: no-op until Task 14 adds PresentingSignal.
+            log.info("presenting on=\(query.first { $0.name == "on" }?.value ?? "nil", privacy: .public) (not wired yet)")
+        #if DEBUG
+        case ("debug", "/break"): engine.send(.customBreak(number("seconds") ?? 10, .demo)) // demo range 5…60 s
+        case ("debug", "/hang"): hang(seconds: number("seconds") ?? 10)
+        #endif
+        default: log.error("unknown url command \(url.absoluteString, privacy: .public)")
+        }
+    }
+
+    #if DEBUG
+    /// Blocks the main thread so the watchdog can be tested.
+    static func hang(seconds: Double) {
+        log.info("hanging main thread for \(seconds, privacy: .public) s")
+        Thread.sleep(forTimeInterval: min(max(seconds, 1), 30))
+    }
+    #endif
+}

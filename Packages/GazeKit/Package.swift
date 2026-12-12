@@ -15,6 +15,6 @@ let package = Package(
         .target(name: "GazeUI", dependencies: ["GazeCore"]),
         .testTarget(name: "GazeCoreTests", dependencies: ["GazeCore"]),
         .testTarget(name: "GazeSignalsTests", dependencies: ["GazeSignals"]),
-        .testTarget(name: "GazeUITests", dependencies: ["GazeUI"]),
+        .testTarget(name: "GazeUITests", dependencies: ["GazeUI", "GazeCore"]),
     ]
 )

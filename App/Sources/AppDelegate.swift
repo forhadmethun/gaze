@@ -7,17 +7,37 @@ import os
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var engine: Engine?
     private var statusItem: StatusItemController?
+    private var hotKey: EmergencyHotKey?
+    private var pendingURLs: [URL] = []
+    private let watchdog = Watchdog()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let runner = EffectRunner()
+        let panels = BreakPanelController(watchdog: watchdog)
+        let runner = EffectRunner(panels: panels)
         let engine = Engine(settings: SettingsStore(directory: Paths.support), state: StateStore(directory: Paths.support),
                             hub: SignalHub(signals: []), runner: runner) // signals arrive in Tasks 11, 13, 14
+        panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
+        runner.engine = engine
         let statusItem = StatusItemController(engine: engine, openSettings: { [weak self] in self?.showSettings() })
-        runner.onRun = { [weak statusItem] in statusItem?.refresh() }
+        runner.onRun = { [weak statusItem, watchdog] in
+            watchdog.heartbeat()
+            statusItem?.refresh()
+        }
+        let hotKey = EmergencyHotKey { [weak engine] in engine?.send(.emergencyExit) }
+        hotKey.register()
+        TerminationHandler.install { [weak engine] in engine?.shutDown() }
         engine.start()
         statusItem.refresh()
         self.engine = engine
         self.statusItem = statusItem
+        self.hotKey = hotKey
+        pendingURLs.forEach { URLCommandHandler.handle($0, engine: engine) }
+        pendingURLs = []
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let engine else { return pendingURLs += urls }
+        urls.forEach { URLCommandHandler.handle($0, engine: engine) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -32,6 +52,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showSettings() {
         // shortcut: the Settings window arrives in Task 15; until then this only logs.
-        Logger(subsystem: "dev.gaze.Gaze", category: "app").info("Settings requested")
+        Logger(category: "app").info("Settings requested")
     }
 }

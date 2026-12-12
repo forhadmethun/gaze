@@ -20,6 +20,7 @@ import GazeCore
         let short = ClosureMenuItem("Short timers (work 30 s, break 10 s)") { engine.shortTimers.toggle() }
         short.state = engine.shortTimers ? .on : .off
         menu.addItem(short)
+        menu.addItem(ClosureMenuItem("Hang main thread 10 s") { URLCommandHandler.hang(seconds: 10) })
         menu.addItem(ClosureMenuItem("Print scheduler state") {
             let dump = String(describing: engine.scheduler)
             print(dump)

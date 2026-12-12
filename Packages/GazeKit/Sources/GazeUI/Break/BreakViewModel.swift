@@ -1,0 +1,22 @@
+import GazeCore
+import Foundation
+import Observation
+
+/// What the break screen shows. Shared by every display's panel, so all screens tick together.
+@Observable @MainActor public final class BreakViewModel {
+    public var info: BreakInfo
+    // shortcut: plain strings until Task 17 supplies messages, quotes and ideas.
+    public var headline: String
+    public var idea: String?
+    public var snoozeOptions: [TimeInterval]
+    /// Shown for 2 s after the break, before the panels fade out.
+    public var welcomeBack = false
+    public var onSkip: () -> Void = {}
+    public var onEndEarly: () -> Void = {}
+    public var onSnooze: (TimeInterval) -> Void = { _ in }
+    public var onEmergency: () -> Void = {}
+
+    public init(info: BreakInfo, headline: String, idea: String?, snoozeOptions: [TimeInterval]) {
+        self.info = info; self.headline = headline; self.idea = idea; self.snoozeOptions = snoozeOptions
+    }
+}
