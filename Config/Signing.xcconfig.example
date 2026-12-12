@@ -1,0 +1,5 @@
+// DEVELOPMENT_TEAM: your Apple Team ID (Xcode > Settings > Accounts)
+// CODE_SIGN_IDENTITY: "Apple Development", or "-" for ad-hoc
+DEVELOPMENT_TEAM =
+CODE_SIGN_IDENTITY = -
+CODE_SIGN_STYLE = Manual

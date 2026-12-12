@@ -1,0 +1,55 @@
+name: Gaze
+options:
+  deploymentTarget:
+    macOS: "15.0"
+packages:
+  GazeKit:
+    path: Packages/GazeKit
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
+    SWIFT_VERSION: "6.0"
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  Gaze:
+    type: application
+    platform: macOS
+    sources: [App/Sources]
+    resources: [App/Resources]
+    dependencies:
+      - package: GazeKit
+        product: GazeCore
+      - package: GazeKit
+        product: GazeSignals
+      - package: GazeKit
+        product: GazeUI
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
+    settings:
+      base:
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Gaze.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.gaze.Gaze.debug
+          PRODUCT_NAME: Gaze Dev
+          GAZE_URL_SCHEME: gaze-dev
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.gaze.Gaze
+          PRODUCT_NAME: Gaze
+          GAZE_URL_SCHEME: gaze
+schemes:
+  Gaze:
+    build:
+      targets:
+        Gaze: all
+    run:
+      config: Debug
+    archive:
+      config: Release
