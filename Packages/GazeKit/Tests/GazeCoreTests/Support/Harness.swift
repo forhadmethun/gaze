@@ -12,6 +12,8 @@ struct Harness {
         scheduler = Scheduler(settings: settings, calendar: berlin, now: TickInput(mono: clock.mono, wall: wall, activity: Activity()))
     }
 
+    var mono: TimeInterval { clock.mono }
+
     var input: TickInput { TickInput(mono: clock.mono, wall: clock.wall, activity: activity) }
 
     /// Ticks once per second. The activity's events are delivered on the first tick only.

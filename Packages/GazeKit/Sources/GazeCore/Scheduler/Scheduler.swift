@@ -15,6 +15,12 @@ public struct Scheduler: Sendable {
     var snoozesUsed = 0
     var lastMono: TimeInterval
     var pauseEndMono: TimeInterval? // timed pauses expire on monotonic time; `paused(until:)` is for display
+    // Away (rules 1, 2, 13): see Scheduler+Away.swift
+    public internal(set) var lastAway: AwayRecord?
+    var awayStart: TimeInterval? // mono time the current away began; nil when present
+    var awayConditions: Set<AwayEvent.Kind> = [] // start events (lock, sleep, ...) not yet ended
+    var awayFloor: TimeInterval = -.infinity // away never starts before the last break ended (rule 13)
+    var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int)? // for undoLastAway
 
     public init(settings: GazeSettings, calendar: Calendar, now: TickInput) {
         self.settings = settings.validated()
@@ -32,18 +38,28 @@ public struct Scheduler: Sendable {
     public var snoozesRemaining: Int { max(0, settings.maxSnoozes - snoozesUsed) }
 
     public mutating func tick(_ input: TickInput) -> [Effect] {
+        let prev = lastMono
         let delta = max(0, input.mono - lastMono)
         lastMono = input.mono
         let before = state
-        var fx: [Effect] = []
+        let (work, awayFx) = observeAway(input, prev: prev)
+        var fx = awayFx
         switch state {
         case .working, .warning, .countdown:
-            activeWork += delta
-            fx = updateWorkPhase()
+            activeWork += work
+            // A hang can jump past the whole warning window; still warn for at least 15 s.
+            fx += delta > Self.maxTickGap ? resumeWork() : updateWorkPhase()
         case .onBreak(var info):
+            let breakEnd = prev + info.remaining
             info.remaining = max(0, info.remaining - delta)
             state = .onBreak(info)
-            fx = info.remaining == 0 ? finishBreak(.taken) : [.updateBreak(info)]
+            if info.remaining == 0 {
+                awayFloor = breakEnd
+                awayStart = awayStart.map { max($0, breakEnd) }
+                fx += finishBreak(.taken)
+            } else {
+                fx.append(.updateBreak(info))
+            }
         case .paused(let until):
             if let end = pauseEndMono { if input.mono >= end { fx = resumeWork() } }
             else if let until, input.wall >= until { fx = resumeWork() } // "until tomorrow" is wall-clock by spec
@@ -100,7 +116,7 @@ public struct Scheduler: Sendable {
             if case .onBreak = state { fx = finishBreak(.skipped, thenWork: false) } else { fx = dismissWarning() }
             state = command.isSafeMode ? .safeMode : .stopped
         case .undoLastAway:
-            break // Task 5
+            fx = undoLastAway()
         }
         if (state, dueAtWork, snoozesUsed) != before { fx.append(.persist) }
         return fx
@@ -132,6 +148,11 @@ public struct Scheduler: Sendable {
 
     /// Moves between working / warning / countdown / break from the time left (rule 3).
     mutating func updateWorkPhase() -> [Effect] {
+        if awayStart != nil { // rule 2: nothing shows while away; the due waits for the return
+            let fx = dismissWarning()
+            state = .working
+            return fx
+        }
         let left = secondsUntilDue
         let n = Int(left.rounded(.up))
         let kind = nextBreakKind
@@ -237,6 +258,7 @@ public struct Scheduler: Sendable {
     mutating func finishBreak(_ outcome: BreakOutcome, thenWork: Bool = true) -> [Effect] {
         guard case .onBreak(let info) = state else { return [] }
         let fx: [Effect] = [.endBreak(outcome), .playSound(.breakEnd), .record(.breakEnded(info.kind, outcome, info.elapsed))]
+        lastAway?.undoable = false // undo would now rewind past this break
         switch info.kind {
         case .short: cycleCount += 1; resetWork() // skipped breaks advance the counter too
         case .long: cycleCount = 0; resetWork()
