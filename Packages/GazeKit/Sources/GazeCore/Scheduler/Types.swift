@@ -1,0 +1,108 @@
+import Foundation
+
+public struct TickInput: Sendable {
+    public var mono: TimeInterval
+    public var wall: Date
+    public var activity: Activity
+    public init(mono: TimeInterval, wall: Date, activity: Activity = Activity()) {
+        self.mono = mono; self.wall = wall; self.activity = activity
+    }
+}
+
+public struct Activity: Sendable, Equatable {
+    public var idleSeconds: TimeInterval = 0
+    public var events: [AwayEvent] = [] // drained since last tick
+    public var hardReasons: Set<PauseReason> = []
+    public var softReasons: Set<PauseReason> = []
+    public var holdOff = false
+    public init(idleSeconds: TimeInterval = 0, events: [AwayEvent] = [], hardReasons: Set<PauseReason> = [],
+                softReasons: Set<PauseReason> = [], holdOff: Bool = false) {
+        self.idleSeconds = idleSeconds; self.events = events
+        self.hardReasons = hardReasons; self.softReasons = softReasons; self.holdOff = holdOff
+    }
+}
+
+public struct AwayEvent: Sendable, Equatable {
+    public enum Kind: Sendable {
+        case lock, unlock, willSleep, didWake, screensSleep, screensWake, sessionResign, sessionActive, screensaverStart, screensaverStop
+    }
+    public var kind: Kind
+    public var mono: TimeInterval
+    public init(kind: Kind, mono: TimeInterval) { self.kind = kind; self.mono = mono }
+}
+
+public enum PauseReason: Hashable, Sendable {
+    case meeting(app: String), camera(device: String), presenting, calendar // hard
+    case video(app: String), fullscreen(app: String), game(app: String), deepFocus(app: String), focus // soft
+
+    public var isHard: Bool {
+        switch self {
+        case .meeting, .camera, .presenting, .calendar: true
+        case .video, .fullscreen, .game, .deepFocus, .focus: false
+        }
+    }
+
+    public var label: String {
+        switch self {
+        case .meeting(let app): "Meeting · \(app)"
+        case .camera(let device): "Camera · \(device)"
+        case .presenting: "Presenting"
+        case .calendar: "Calendar"
+        case .video(let app): "Video · \(app)"
+        case .fullscreen(let app): "Fullscreen · \(app)"
+        case .game(let app): "Gaming · \(app)"
+        case .deepFocus(let app): "Focus · \(app)"
+        case .focus: "Focus"
+        }
+    }
+}
+
+public enum BreakKind: String, Codable, Sendable { case short, long, custom, planned }
+public enum BreakSource: Sendable { case schedule, ui, url, intent, demo } // demo: onboarding/preview, clamped to 5…60 s
+public enum SkipPolicy: Equatable, Sendable, Codable { case anytime, after(TimeInterval), none }
+
+public struct BreakInfo: Equatable, Sendable, Codable {
+    public var kind: BreakKind
+    public var total: TimeInterval
+    public var remaining: TimeInterval
+    public var skip: SkipPolicy
+    public var endEarlyAt: TimeInterval? // elapsed seconds
+    public var snoozable: Bool
+    public init(kind: BreakKind, total: TimeInterval, remaining: TimeInterval, skip: SkipPolicy, endEarlyAt: TimeInterval?, snoozable: Bool) {
+        self.kind = kind; self.total = total; self.remaining = remaining
+        self.skip = skip; self.endEarlyAt = endEarlyAt; self.snoozable = snoozable
+    }
+    public var elapsed: TimeInterval { total - remaining }
+}
+
+public enum BreakOutcome: Equatable, Sendable, Codable { case taken, skipped, endedEarly, endedByCall(taken: Bool), emergency }
+
+public enum SchedulerState: Equatable, Sendable {
+    case stopped, working, warning(secondsLeft: Int), countdown(Int), holdingOff,
+         onBreak(BreakInfo), deferred(Set<PauseReason>), paused(until: Date?), outsideOfficeHours, safeMode
+}
+
+public enum SoundEvent: Equatable, Sendable { case headsUp, breakStart, breakEnd }
+
+public enum StatsEvent: Equatable, Sendable {
+    case breakEnded(BreakKind, BreakOutcome, TimeInterval)
+    case naturalBreak(BreakKind, TimeInterval)
+    case deferred(TimeInterval)
+}
+
+public enum Effect: Equatable, Sendable {
+    case showToast(BreakKind, secondsLeft: Int), hideToast
+    case showCountdown(Int, BreakKind), showHoldOff, hideCountdown
+    case startBreak(BreakInfo), updateBreak(BreakInfo), endBreak(BreakOutcome)
+    case overtimeNudge(minutes: Int)
+    case playSound(SoundEvent)
+    case record(StatsEvent)
+    case persist
+}
+
+public enum Command: Sendable {
+    case startBreakNow, customBreak(TimeInterval, BreakSource), snooze(TimeInterval), skip, endEarly, emergencyExit
+    case pause(PauseDuration), resume, start, stop, undoLastAway, enterSafeMode
+}
+
+public enum PauseDuration: Sendable { case minutes(Int), untilTomorrow, indefinitely }

@@ -1,0 +1,271 @@
+import Foundation
+
+/// Pure, tick-driven break scheduler (spec §6). Feed it `TickInput` at 1 Hz and commands; it returns `[Effect]`.
+/// Stored fields are internal, not private, so the `Scheduler+*.swift` extensions can reach them.
+public struct Scheduler: Sendable {
+    /// Rule 3: a missed warning lead still gets at least this much warning.
+    static let minWarning: TimeInterval = 15
+
+    public private(set) var state: SchedulerState
+    var settings: GazeSettings
+    let calendar: Calendar
+    var dueAtWork: TimeInterval // active-work seconds at which the next break is due
+    var activeWork: TimeInterval = 0
+    var cycleCount = 0 // short breaks (taken or skipped) since the last long break
+    var snoozesUsed = 0
+    var lastMono: TimeInterval
+
+    public init(settings: GazeSettings, calendar: Calendar, now: TickInput) {
+        self.settings = settings.validated()
+        self.calendar = calendar
+        self.state = .working
+        self.dueAtWork = self.settings.workInterval
+        self.lastMono = now.mono
+    }
+
+    public var secondsUntilDue: TimeInterval { max(0, dueAtWork - activeWork) }
+    public var nextBreakKind: BreakKind {
+        settings.longBreak != nil && cycleCount >= settings.longEvery ? .long : .short
+    }
+    public var activeWorkSeconds: TimeInterval { activeWork }
+    public var snoozesRemaining: Int { max(0, settings.maxSnoozes - snoozesUsed) }
+
+    public mutating func tick(_ input: TickInput) -> [Effect] {
+        let delta = max(0, input.mono - lastMono)
+        lastMono = input.mono
+        let before = state
+        var fx: [Effect] = []
+        switch state {
+        case .working, .warning, .countdown:
+            activeWork += delta
+            fx = updateWorkPhase()
+        case .onBreak(var info):
+            info.remaining = max(0, info.remaining - delta)
+            state = .onBreak(info)
+            fx = info.remaining == 0 ? finishBreak(.taken) : [.updateBreak(info)]
+        case .paused(let until):
+            if let until, input.wall >= until { fx = resumeWork() }
+        case .stopped, .holdingOff, .deferred, .outsideOfficeHours, .safeMode:
+            break
+        }
+        if state.phase != before.phase { fx.append(.persist) }
+        return fx
+    }
+
+    public mutating func handle(_ command: Command, at input: TickInput) -> [Effect] {
+        let before = (state, dueAtWork, snoozesUsed)
+        var fx: [Effect] = []
+        switch command {
+        case .startBreakNow:
+            guard isWorkPhase else { return [] }
+            let kind = nextBreakKind
+            fx = beginBreak(makeBreak(kind, total: length(of: kind), source: .ui))
+        case .customBreak(let seconds, let source):
+            guard isWorkPhase else { return [] }
+            let range: ClosedRange<TimeInterval> = switch source {
+            case .schedule, .ui: 60...3600
+            case .url, .intent: 60...1800
+            case .demo: 5...60
+            }
+            fx = beginBreak(makeBreak(.custom, total: min(max(seconds, range.lowerBound), range.upperBound), source: source))
+        case .snooze(let seconds):
+            fx = snooze(seconds)
+        case .skip:
+            guard case .onBreak(let info) = state, canSkip(info) else { return [] }
+            fx = finishBreak(.skipped)
+        case .endEarly:
+            guard case .onBreak(let info) = state, let at = info.endEarlyAt, info.elapsed >= at else { return [] }
+            fx = finishBreak(.endedEarly)
+        case .emergencyExit:
+            guard case .onBreak = state else { return [] }
+            fx = finishBreak(.emergency)
+        case .pause(let duration):
+            switch state {
+            case .working, .warning, .countdown, .paused: break
+            default: return []
+            }
+            fx = dismissWarning()
+            state = .paused(until: pauseEnd(duration, from: input.wall))
+        case .resume:
+            guard case .paused = state else { return [] }
+            fx = resumeWork()
+        case .start:
+            guard state == .stopped || state == .safeMode else { return [] }
+            resetWork()
+            state = .working
+        case .stop, .enterSafeMode:
+            if case .onBreak = state { fx = finishBreak(.skipped) } else { fx = dismissWarning() }
+            state = command.isSafeMode ? .safeMode : .stopped
+        case .undoLastAway:
+            break // Task 5
+        }
+        if (state, dueAtWork, snoozesUsed) != before { fx.append(.persist) }
+        return fx
+    }
+
+    public mutating func apply(settings: GazeSettings, at input: TickInput) {
+        // The running session keeps its target (spec §6 "Session"); new values apply from the next one.
+        self.settings = settings.validated()
+    }
+
+    // MARK: - Work phase
+
+    var isWorkPhase: Bool {
+        switch state {
+        case .working, .warning, .countdown: true
+        default: false
+        }
+    }
+
+    /// Moves between working / warning / countdown / break from the time left (rule 3).
+    mutating func updateWorkPhase() -> [Effect] {
+        let left = secondsUntilDue
+        let n = Int(left.rounded(.up))
+        let kind = nextBreakKind
+        if left <= 0 {
+            return beginBreak(makeBreak(kind, total: length(of: kind), source: .schedule))
+        }
+        if left <= settings.countdownLead {
+            state = .countdown(n)
+            return [.showCountdown(n, kind)]
+        }
+        if left <= settings.warnLead {
+            let entering = state == .working
+            state = .warning(secondsLeft: n)
+            return entering ? [.showToast(kind, secondsLeft: n), .playSound(.headsUp)] : []
+        }
+        let fx = dismissWarning()
+        state = .working
+        return fx
+    }
+
+    /// Back to work after a pause (or similar), with at least `minWarning` before the break.
+    mutating func resumeWork() -> [Effect] {
+        dueAtWork = max(dueAtWork, activeWork + Self.minWarning)
+        state = .working
+        return updateWorkPhase()
+    }
+
+    mutating func resetWork() {
+        activeWork = 0
+        dueAtWork = settings.workInterval
+        snoozesUsed = 0
+    }
+
+    func dismissWarning() -> [Effect] {
+        switch state {
+        case .warning: [.hideToast]
+        case .countdown: [.hideToast, .hideCountdown]
+        default: []
+        }
+    }
+
+    // MARK: - Snooze (rule 7)
+
+    mutating func snooze(_ seconds: TimeInterval) -> [Effect] {
+        guard seconds > 0, snoozesUsed < settings.maxSnoozes, settings.difficulty != .hardcore else { return [] }
+        var fx: [Effect] = []
+        switch state {
+        case .warning, .countdown:
+            fx = dismissWarning()
+        case .working where !settings.snoozeOnlyDuringWarning:
+            break
+        case .onBreak(let info) where info.snoozable && !settings.snoozeOnlyDuringWarning:
+            // Not a skip: no stats and no cycle advance, because the same break comes back.
+            fx = [.endBreak(.skipped), .playSound(.breakEnd)]
+        default:
+            return []
+        }
+        snoozesUsed += 1
+        dueAtWork = max(dueAtWork, activeWork) + seconds
+        state = .working
+        return fx + updateWorkPhase()
+    }
+
+    // MARK: - Breaks (rules 6, 8)
+
+    func length(of kind: BreakKind) -> TimeInterval {
+        kind == .long ? settings.longBreak ?? settings.shortBreak : settings.shortBreak
+    }
+
+    func makeBreak(_ kind: BreakKind, total: TimeInterval, source: BreakSource) -> BreakInfo {
+        let scheduled = source == .schedule && (kind == .short || kind == .long)
+        let skip: SkipPolicy = switch settings.difficulty {
+        case .casual: .anytime
+        case .balanced: .after(5)
+        case .hardcore: scheduled ? .none : .after(5)
+        }
+        return BreakInfo(kind: kind, total: total, remaining: total, skip: skip,
+                         endEarlyAt: skip == .none ? nil : 0.8 * total,
+                         snoozable: settings.difficulty != .hardcore)
+    }
+
+    func canSkip(_ info: BreakInfo) -> Bool {
+        switch info.skip {
+        case .anytime: true
+        case .after(let s): info.elapsed >= s
+        case .none: false
+        }
+    }
+
+    mutating func beginBreak(_ info: BreakInfo) -> [Effect] {
+        let fx = dismissWarning()
+        state = .onBreak(info)
+        return fx + [.startBreak(info), .playSound(.breakStart)]
+    }
+
+    mutating func finishBreak(_ outcome: BreakOutcome) -> [Effect] {
+        guard case .onBreak(let info) = state else { return [] }
+        let fx: [Effect] = [.endBreak(outcome), .playSound(.breakEnd), .record(.breakEnded(info.kind, outcome, info.elapsed))]
+        switch info.kind {
+        case .short: cycleCount += 1; resetWork() // skipped breaks advance the counter too
+        case .long: cycleCount = 0; resetWork()
+        case .custom, .planned: if outcome.isCredited { resetWork() }
+        }
+        state = .working
+        return fx + updateWorkPhase()
+    }
+
+    // MARK: - Pause (rule 10; office hours come in Task 7)
+
+    func pauseEnd(_ duration: PauseDuration, from wall: Date) -> Date? {
+        switch duration {
+        case .minutes(let m): wall.addingTimeInterval(TimeInterval(m) * 60)
+        case .indefinitely: nil
+        case .untilTomorrow:
+            calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: wall))
+                .flatMap { calendar.date(bySettingHour: settings.tomorrowFallbackHour, minute: 0, second: 0, of: $0) }
+        }
+    }
+}
+
+extension BreakOutcome {
+    var isCredited: Bool {
+        switch self {
+        case .taken, .endedEarly, .endedByCall(taken: true): true
+        case .skipped, .endedByCall(taken: false), .emergency: false
+        }
+    }
+}
+
+extension Command {
+    fileprivate var isSafeMode: Bool { if case .enterSafeMode = self { true } else { false } }
+}
+
+extension SchedulerState {
+    /// The state without its payload, so per-second updates don't count as transitions.
+    var phase: String {
+        switch self {
+        case .stopped: "stopped"
+        case .working: "working"
+        case .warning: "warning"
+        case .countdown: "countdown"
+        case .holdingOff: "holdingOff"
+        case .onBreak: "onBreak"
+        case .deferred: "deferred"
+        case .paused: "paused"
+        case .outsideOfficeHours: "outsideOfficeHours"
+        case .safeMode: "safeMode"
+        }
+    }
+}
