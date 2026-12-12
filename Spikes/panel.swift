@@ -42,14 +42,17 @@ func show() {
 if selftest {
     let scratch = "/private/tmp/claude-501/s/756537233905/scratchpad"
     let wasRunning = !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").isEmpty
-    var launched: NSRunningApplication?
+    func cleanup() { // only terminate TextEdit if this run started it
+        if !wasRunning { NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.TextEdit").forEach { $0.terminate() } }
+    }
     if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") {
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { a, _ in
-            if !wasRunning { launched = a }
-        }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
     }
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
         print("before: front=\(front()) wasRunning=\(wasRunning)")
+        let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
+        if locked { print("PRECONDITION FAILED: screen locked"); cleanup(); exit(2) }
+        if front() != "com.apple.TextEdit" { print("PRECONDITION FAILED: TextEdit not frontmost"); cleanup(); exit(2) }
         show()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             print("isKeyWindow=\(panel.isKeyWindow) NSApp.isActive=\(NSApp.isActive) front=\(front())")
@@ -61,7 +64,7 @@ if selftest {
             panel.close()
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                 print("after close: front=\(front()) NSApp.isActive=\(NSApp.isActive)")
-                launched?.terminate()
+                cleanup()
                 exit(0)
             }
         }

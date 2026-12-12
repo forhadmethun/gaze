@@ -9,12 +9,10 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 
 var ref: EventHotKeyRef?
-var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
 var specs = [
     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
 ]
-_ = spec
 
 InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
     let kind = GetEventKind(event)
