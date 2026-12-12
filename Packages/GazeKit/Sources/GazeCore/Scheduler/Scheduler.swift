@@ -110,11 +110,15 @@ public struct Scheduler: Sendable {
     public mutating func apply(settings: GazeSettings, at input: TickInput) -> [Effect] {
         let new = settings.validated()
         let change = new.workInterval - self.settings.workInterval
+        let oldLeft = secondsUntilDue
         dueAtWork += change // keeps snooze and minimum-warning offsets
         self.settings = new
         // A break in progress is left alone; the next session uses the new interval anyway.
         // Unrelated edits (a sound toggle mid-countdown) must not restart the warning.
-        return isWorkPhase && change != 0 ? resumeWork() : []
+        guard isWorkPhase, change != 0 else { return [] }
+        // A shorter interval gets the 15 s floor, but never more time than was already left.
+        if change < 0 { dueAtWork = max(dueAtWork, activeWork + min(Self.minWarning, oldLeft)) }
+        return updateWorkPhase()
     }
 
     // MARK: - Work phase
@@ -139,9 +143,13 @@ public struct Scheduler: Sendable {
             return [.showCountdown(n, kind)]
         }
         if left <= settings.warnLead {
-            let entering = state == .working
+            let was = state
             state = .warning(secondsLeft: n)
-            return entering ? [.showToast(kind, secondsLeft: n), .playSound(.headsUp)] : []
+            switch was {
+            case .working: return [.showToast(kind, secondsLeft: n), .playSound(.headsUp)]
+            case .countdown: return [.hideCountdown] // only when the due moved later (apply)
+            default: return []
+            }
         }
         let fx = dismissWarning()
         state = .working
@@ -151,6 +159,7 @@ public struct Scheduler: Sendable {
     /// Back to work after a pause (or similar), with at least `minWarning` before the break.
     mutating func resumeWork() -> [Effect] {
         dueAtWork = max(dueAtWork, activeWork + Self.minWarning)
+        pauseEndMono = nil
         state = .working
         return updateWorkPhase()
     }
@@ -207,7 +216,7 @@ public struct Scheduler: Sendable {
         }
         return BreakInfo(kind: kind, total: total, remaining: total, skip: skip,
                          endEarlyAt: skip == .none ? nil : 0.8 * total,
-                         snoozable: (kind == .short || kind == .long) && settings.difficulty != .hardcore)
+                         snoozable: scheduled && settings.difficulty != .hardcore)
     }
 
     func canSkip(_ info: BreakInfo) -> Bool {

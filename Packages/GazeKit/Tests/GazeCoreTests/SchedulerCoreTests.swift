@@ -203,4 +203,43 @@ struct SchedulerCoreTests {
         #expect(h.scheduler.apply(settings: s, at: h.input).isEmpty)
         #expect(h.scheduler.state == .countdown(3))
     }
+
+    @Test func startBreakNowIsNotSnoozable() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(100)
+        #expect(startedBreak(h.send(.startBreakNow))?.snoozable == false)
+        #expect(h.send(.snooze(300)).isEmpty)
+        #expect(isOnBreak(h.scheduler.state))
+        #expect(h.scheduler.secondsUntilDue == 1100); #expect(h.scheduler.snoozesRemaining == 3)
+    }
+
+    @Test func applyLongerIntervalDuringWarningHidesToast() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1150)
+        var s = GazeSettings.preset(.balanced); s.workInterval = 1800
+        let e = h.scheduler.apply(settings: s, at: h.input)
+        #expect(e.contains(.hideToast)); #expect(h.scheduler.state == .working)
+        #expect(h.scheduler.secondsUntilDue == 650)
+    }
+
+    @Test func applyStayingInWarningDoesNotRepeatToast() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1160) // 40 s left
+        var s = GazeSettings.preset(.balanced); s.workInterval = 1190
+        let e = h.scheduler.apply(settings: s, at: h.input)
+        #expect(!e.contains { if case .showToast = $0 { true } else { false } })
+        #expect(!e.contains(.playSound(.headsUp)))
+        #expect(h.scheduler.state == .warning(secondsLeft: 30))
+    }
+
+    @Test func applyLongerIntervalDuringCountdownHidesCountdown() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1197)
+        var s = GazeSettings.preset(.balanced); s.workInterval = 1210
+        let e = h.scheduler.apply(settings: s, at: h.input)
+        #expect(e.contains(.hideCountdown)); #expect(h.scheduler.state == .warning(secondsLeft: 13))
+    }
+
+    @Test func applyShorterIntervalDuringCountdownNeverAddsTime() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1197)
+        var s = GazeSettings.preset(.balanced); s.workInterval = 900
+        h.scheduler.apply(settings: s, at: h.input)
+        #expect(h.scheduler.state == .countdown(3))
+    }
 }
