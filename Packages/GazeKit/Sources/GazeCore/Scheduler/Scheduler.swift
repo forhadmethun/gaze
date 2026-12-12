@@ -54,7 +54,7 @@ public struct Scheduler: Sendable {
         lastMono = input.mono
         let before = state
         let callStarted = observeReasons(input.activity)
-        let (work, awayFx) = observeAway(input, prev: prev)
+        let (work, awayFx) = state == .outsideOfficeHours ? (0, []) : observeAway(input, prev: prev)
         var fx = awayFx
         switch state {
         case .working, .warning, .countdown:
@@ -84,6 +84,7 @@ public struct Scheduler: Sendable {
         case .stopped, .outsideOfficeHours, .safeMode:
             break
         }
+        fx += updateOfficeHours(input.wall)
         fx += flushDeferral()
         if state.phase != before.phase { fx.append(.persist) }
         return fx
@@ -303,15 +304,13 @@ public struct Scheduler: Sendable {
         return thenWork ? fx + resumeWork() : fx
     }
 
-    // MARK: - Pause (rule 10; office hours come in Task 7)
+    // MARK: - Pause (rule 10)
 
     func pauseEnd(_ duration: PauseDuration, from wall: Date) -> Date? {
         switch duration {
         case .minutes(let m): wall.addingTimeInterval(TimeInterval(m) * 60)
         case .indefinitely: nil
-        case .untilTomorrow:
-            calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: wall))
-                .flatMap { calendar.date(bySettingHour: settings.tomorrowFallbackHour, minute: 0, second: 0, of: $0) }
+        case .untilTomorrow: pauseUntilTomorrow(now: wall, settings: settings, calendar: calendar)
         }
     }
 }
