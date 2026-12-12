@@ -21,6 +21,17 @@ public struct Scheduler: Sendable {
     var awayConditions: Set<AwayEvent.Kind> = [] // start events (lock, sleep, ...) not yet ended
     var awayFloor: TimeInterval = -.infinity // away never starts before the last break ended (rule 13)
     var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int)? // for undoLastAway
+    // Smart Pause and hold-off (rules 4, 5): see Scheduler+SmartPause.swift
+    var hardReasons: Set<PauseReason> = [] // as of the last tick
+    var softReasons: Set<PauseReason> = []
+    var holdOffActive = false
+    var softClock: TimeInterval = 0
+    var softExhausted = false
+    var cooldownElapsed: TimeInterval? // nil while a reason is active
+    var deferredSeconds: TimeInterval = 0 // the current deferral, recorded once it ends
+    var holdOffElapsed: TimeInterval = 0
+    var overtimeFrom: TimeInterval? // the due before the first deferral of this due break
+    var lastNudge = 0 // overtime minutes last nudged
 
     public init(settings: GazeSettings, calendar: Calendar, now: TickInput) {
         self.settings = settings.validated()
@@ -42,6 +53,7 @@ public struct Scheduler: Sendable {
         let delta = max(0, input.mono - lastMono)
         lastMono = input.mono
         let before = state
+        let callStarted = observeReasons(input.activity)
         let (work, awayFx) = observeAway(input, prev: prev)
         var fx = awayFx
         switch state {
@@ -56,15 +68,23 @@ public struct Scheduler: Sendable {
             state = .onBreak(info)
             if info.remaining == 0 {
                 fx += finishBreak(.taken, endedAt: breakEnd)
+            } else if callStarted {
+                fx += finishBreak(.endedByCall(taken: info.elapsed >= 0.5 * info.total))
             } else {
                 fx.append(.updateBreak(info))
             }
         case .paused(let until):
             if let end = pauseEndMono { if input.mono >= end { fx = resumeWork() } }
             else if let until, input.wall >= until { fx = resumeWork() } // "until tomorrow" is wall-clock by spec
-        case .stopped, .holdingOff, .deferred, .outsideOfficeHours, .safeMode:
+        case .deferred:
+            activeWork += work // deferred time is still work: overtime
+            fx += updateDeferral(delta)
+        case .holdingOff:
+            fx += updateHoldOff(delta)
+        case .stopped, .outsideOfficeHours, .safeMode:
             break
         }
+        fx += flushDeferral()
         if state.phase != before.phase { fx.append(.persist) }
         return fx
     }
@@ -98,7 +118,7 @@ public struct Scheduler: Sendable {
             fx = finishBreak(.emergency)
         case .pause(let duration):
             switch state {
-            case .working, .warning, .countdown, .paused: break
+            case .working, .warning, .countdown, .paused, .deferred, .holdingOff: break
             default: return []
             }
             fx = dismissWarning()
@@ -117,6 +137,7 @@ public struct Scheduler: Sendable {
         case .undoLastAway:
             fx = undoLastAway()
         }
+        fx += flushDeferral()
         if (state, dueAtWork, snoozesUsed) != before { fx.append(.persist) }
         return fx
     }
@@ -155,7 +176,9 @@ public struct Scheduler: Sendable {
         let left = secondsUntilDue
         let n = Int(left.rounded(.up))
         let kind = nextBreakKind
+        if left <= settings.warnLead, !activeReasons.isEmpty { return enterDeferral() }
         if left <= 0 {
+            if holdOffActive, settings.holdOffCap > 0 { return enterHoldOff() }
             return beginBreak(makeBreak(kind, total: length(of: kind), source: .schedule))
         }
         if left <= settings.countdownLead {
@@ -188,12 +211,14 @@ public struct Scheduler: Sendable {
         activeWork = 0
         dueAtWork = settings.workInterval
         snoozesUsed = 0
+        resetSmartPause()
     }
 
     func dismissWarning() -> [Effect] {
         switch state {
         case .warning: [.hideToast]
         case .countdown: [.hideToast, .hideCountdown]
+        case .holdingOff: [.hideCountdown] // the hold-off message is in the cursor pill
         default: []
         }
     }
@@ -205,7 +230,7 @@ public struct Scheduler: Sendable {
         let seconds = max(seconds, 60)
         var fx: [Effect] = []
         switch state {
-        case .warning, .countdown:
+        case .warning, .countdown, .deferred, .holdingOff:
             fx = dismissWarning()
         case .working where !settings.snoozeOnlyDuringWarning:
             break
@@ -217,6 +242,7 @@ public struct Scheduler: Sendable {
             return []
         }
         snoozesUsed += 1
+        resetSmartPause()
         dueAtWork = max(dueAtWork, activeWork) + seconds
         state = .working
         return fx + updateWorkPhase()
