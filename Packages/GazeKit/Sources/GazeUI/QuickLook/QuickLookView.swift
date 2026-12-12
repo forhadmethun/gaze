@@ -1,0 +1,117 @@
+import GazeCore
+import SwiftUI
+
+public struct QuickLookActions {
+    public var send: (Command) -> Void
+    public var openSettings: () -> Void
+    public var quit: () -> Void
+    public init(send: @escaping (Command) -> Void, openSettings: @escaping () -> Void, quit: @escaping () -> Void) {
+        self.send = send; self.openSettings = openSettings; self.quit = quit
+    }
+}
+
+public struct QuickLookModel {
+    public var ringProgress: Double
+    public var title: String
+    public var subtitle: String
+    public var snoozeOptions: [TimeInterval]
+    public var lastAway: AwayRecord?
+    public var safeMode: Bool
+    public var actions: QuickLookActions
+
+    public init(scheduler s: Scheduler, interval: TimeInterval, snoozeOptions: [TimeInterval], now: Date = .now, actions: QuickLookActions) {
+        let kind = s.nextBreakKind
+        ringProgress = MenuBarFormatter.progress(secondsUntilDue: s.secondsUntilDue, interval: interval)
+        title = MenuBarFormatter.title(state: s.state, secondsUntilDue: s.secondsUntilDue, secondsSinceBreak: s.activeWorkSeconds,
+                                       nextKind: .short, mode: .untilBreak, style: .text, now: now) ?? "–"
+        subtitle = switch s.state {
+        case .working, .warning, .countdown: "Next: \(kind == .long ? "long" : "short") break"
+        case .holdingOff: "Break when you pause typing"
+        case .onBreak: "On a break"
+        case .deferred: "Break deferred"
+        case .paused: "Paused"
+        case .stopped: "Stopped"
+        case .outsideOfficeHours: "Outside office hours"
+        case .safeMode: "Safe mode"
+        }
+        self.snoozeOptions = snoozeOptions
+        lastAway = s.lastAway
+        safeMode = s.state == .safeMode
+        self.actions = actions
+    }
+}
+
+/// The left-click popover (spec §9 Quick Look panel).
+public struct QuickLookView: View {
+    var model: QuickLookModel
+    @State private var customMinutes = 5
+    @State private var showCustom = false
+
+    public init(model: QuickLookModel) { self.model = model }
+
+    private var send: (Command) -> Void { model.actions.send }
+
+    public var body: some View {
+        VStack(spacing: Tokens.space[3]) {
+            if model.safeMode {
+                VStack(spacing: Tokens.space[1]) {
+                    Text("Gaze recovered from a crash. Resume?").multilineTextAlignment(.center)
+                    Button("Resume") { send(.resume) }.keyboardShortcut(.defaultAction)
+                }
+                .padding(Tokens.space[3])
+                .frame(maxWidth: .infinity)
+                .glassSurface(radius: Tokens.controlRadius)
+            }
+            ProgressRing(progress: model.ringProgress, label: model.title)
+            Text(model.subtitle).font(.subheadline).foregroundStyle(.secondary)
+
+            Grid(horizontalSpacing: Tokens.space[1], verticalSpacing: Tokens.space[1]) {
+                GridRow {
+                    Button("Start break") { send(.startBreakNow) }
+                    Button("Custom…") { withAnimation(Tokens.spring) { showCustom.toggle() } }
+                }
+                GridRow {
+                    Menu("Snooze") {
+                        ForEach(model.snoozeOptions, id: \.self) { s in Button("\(Int(s / 60)) min") { send(.snooze(s)) } }
+                    }
+                    Menu("Pause") {
+                        Button("15 minutes") { send(.pause(.minutes(15))) }
+                        Button("1 hour") { send(.pause(.minutes(60))) }
+                        Button("Until tomorrow") { send(.pause(.untilTomorrow)) }
+                        Button("Indefinitely") { send(.pause(.indefinitely)) }
+                        Divider()
+                        Button("Resume") { send(.resume) }
+                    }
+                }
+            }
+            .controlSize(.large)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.roundedRectangle(radius: Tokens.controlRadius))
+
+            if showCustom {
+                HStack {
+                    Stepper("\(customMinutes) min", value: $customMinutes, in: 1...60).font(Tokens.number(size: 13, weight: .regular))
+                    Spacer()
+                    Button("Start") { send(.customBreak(TimeInterval(customMinutes * 60), .ui)) }
+                }
+            }
+
+            if let away = model.lastAway {
+                Menu("Last away \(Int(away.duration / 60))m · \(away.credited == nil ? "not counted" : "counted")") {
+                    Text(away.credited.map { "Counted as a \($0.rawValue) break" } ?? "Too short to count as a break")
+                    if away.undoable { Button("That wasn't a break") { send(.undoLastAway) } }
+                }
+                .menuStyle(.borderlessButton)
+            }
+
+            HStack {
+                Button("Settings…") { model.actions.openSettings() }
+                Spacer()
+                Button("Quit") { model.actions.quit() }
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(Tokens.space[4])
+        .frame(width: 340)
+    }
+}

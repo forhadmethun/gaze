@@ -144,9 +144,10 @@ public struct Scheduler: Sendable {
         return fx
     }
 
+    /// `unclamped` is for the Debug menu's short timers only (work 30 s is below the 60 s floor).
     @discardableResult
-    public mutating func apply(settings: GazeSettings, at input: TickInput) -> [Effect] {
-        let new = settings.validated()
+    public mutating func apply(settings: GazeSettings, at input: TickInput, unclamped: Bool = false) -> [Effect] {
+        let new = unclamped ? settings : settings.validated()
         let change = new.workInterval - self.settings.workInterval
         let oldLeft = secondsUntilDue
         dueAtWork += change // keeps snooze and minimum-warning offsets
