@@ -14,6 +14,7 @@ public struct Scheduler: Sendable {
     var cycleCount = 0 // short breaks (taken or skipped) since the last long break
     var snoozesUsed = 0
     var lastMono: TimeInterval
+    var pauseEndMono: TimeInterval? // timed pauses expire on monotonic time; `paused(until:)` is for display
 
     public init(settings: GazeSettings, calendar: Calendar, now: TickInput) {
         self.settings = settings.validated()
@@ -44,7 +45,8 @@ public struct Scheduler: Sendable {
             state = .onBreak(info)
             fx = info.remaining == 0 ? finishBreak(.taken) : [.updateBreak(info)]
         case .paused(let until):
-            if let until, input.wall >= until { fx = resumeWork() }
+            if let end = pauseEndMono { if input.mono >= end { fx = resumeWork() } }
+            else if let until, input.wall >= until { fx = resumeWork() } // "until tomorrow" is wall-clock by spec
         case .stopped, .holdingOff, .deferred, .outsideOfficeHours, .safeMode:
             break
         }
@@ -86,6 +88,7 @@ public struct Scheduler: Sendable {
             }
             fx = dismissWarning()
             state = .paused(until: pauseEnd(duration, from: input.wall))
+            if case .minutes(let m) = duration { pauseEndMono = input.mono + TimeInterval(m) * 60 } else { pauseEndMono = nil }
         case .resume:
             guard case .paused = state else { return [] }
             fx = resumeWork()
@@ -94,7 +97,7 @@ public struct Scheduler: Sendable {
             resetWork()
             state = .working
         case .stop, .enterSafeMode:
-            if case .onBreak = state { fx = finishBreak(.skipped) } else { fx = dismissWarning() }
+            if case .onBreak = state { fx = finishBreak(.skipped, thenWork: false) } else { fx = dismissWarning() }
             state = command.isSafeMode ? .safeMode : .stopped
         case .undoLastAway:
             break // Task 5
@@ -103,9 +106,15 @@ public struct Scheduler: Sendable {
         return fx
     }
 
-    public mutating func apply(settings: GazeSettings, at input: TickInput) {
-        // The running session keeps its target (spec §6 "Session"); new values apply from the next one.
-        self.settings = settings.validated()
+    @discardableResult
+    public mutating func apply(settings: GazeSettings, at input: TickInput) -> [Effect] {
+        let new = settings.validated()
+        let change = new.workInterval - self.settings.workInterval
+        dueAtWork += change // keeps snooze and minimum-warning offsets
+        self.settings = new
+        // A break in progress is left alone; the next session uses the new interval anyway.
+        // Unrelated edits (a sound toggle mid-countdown) must not restart the warning.
+        return isWorkPhase && change != 0 ? resumeWork() : []
     }
 
     // MARK: - Work phase
@@ -163,7 +172,8 @@ public struct Scheduler: Sendable {
     // MARK: - Snooze (rule 7)
 
     mutating func snooze(_ seconds: TimeInterval) -> [Effect] {
-        guard seconds > 0, snoozesUsed < settings.maxSnoozes, settings.difficulty != .hardcore else { return [] }
+        guard snoozesUsed < settings.maxSnoozes else { return [] }
+        let seconds = max(seconds, 60)
         var fx: [Effect] = []
         switch state {
         case .warning, .countdown:
@@ -171,8 +181,8 @@ public struct Scheduler: Sendable {
         case .working where !settings.snoozeOnlyDuringWarning:
             break
         case .onBreak(let info) where info.snoozable && !settings.snoozeOnlyDuringWarning:
-            // Not a skip: no stats and no cycle advance, because the same break comes back.
-            fx = [.endBreak(.skipped), .playSound(.breakEnd)]
+            // No stats and no cycle advance: the same break comes back.
+            fx = [.endBreak(.snoozed), .playSound(.breakEnd)]
         default:
             return []
         }
@@ -197,7 +207,7 @@ public struct Scheduler: Sendable {
         }
         return BreakInfo(kind: kind, total: total, remaining: total, skip: skip,
                          endEarlyAt: skip == .none ? nil : 0.8 * total,
-                         snoozable: settings.difficulty != .hardcore)
+                         snoozable: (kind == .short || kind == .long) && settings.difficulty != .hardcore)
     }
 
     func canSkip(_ info: BreakInfo) -> Bool {
@@ -214,7 +224,8 @@ public struct Scheduler: Sendable {
         return fx + [.startBreak(info), .playSound(.breakStart)]
     }
 
-    mutating func finishBreak(_ outcome: BreakOutcome) -> [Effect] {
+    /// Ends the break. With `thenWork` false the caller sets the next state itself (stop, safe mode).
+    mutating func finishBreak(_ outcome: BreakOutcome, thenWork: Bool = true) -> [Effect] {
         guard case .onBreak(let info) = state else { return [] }
         let fx: [Effect] = [.endBreak(outcome), .playSound(.breakEnd), .record(.breakEnded(info.kind, outcome, info.elapsed))]
         switch info.kind {
@@ -222,8 +233,8 @@ public struct Scheduler: Sendable {
         case .long: cycleCount = 0; resetWork()
         case .custom, .planned: if outcome.isCredited { resetWork() }
         }
-        state = .working
-        return fx + updateWorkPhase()
+        // resumeWork: an uncredited custom break keeps the old due, which may need the 15 s minimum.
+        return thenWork ? fx + resumeWork() : fx
     }
 
     // MARK: - Pause (rule 10; office hours come in Task 7)
@@ -243,7 +254,7 @@ extension BreakOutcome {
     var isCredited: Bool {
         switch self {
         case .taken, .endedEarly, .endedByCall(taken: true): true
-        case .skipped, .endedByCall(taken: false), .emergency: false
+        case .skipped, .endedByCall(taken: false), .emergency, .snoozed: false
         }
     }
 }

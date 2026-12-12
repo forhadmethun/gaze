@@ -75,7 +75,7 @@ public struct BreakInfo: Equatable, Sendable, Codable {
     public var elapsed: TimeInterval { total - remaining }
 }
 
-public enum BreakOutcome: Equatable, Sendable, Codable { case taken, skipped, endedEarly, endedByCall(taken: Bool), emergency }
+public enum BreakOutcome: Equatable, Sendable, Codable { case taken, skipped, endedEarly, endedByCall(taken: Bool), emergency, snoozed }
 
 public enum SchedulerState: Equatable, Sendable {
     case stopped, working, warning(secondsLeft: Int), countdown(Int), holdingOff,

@@ -68,7 +68,8 @@ struct SchedulerCoreTests {
         var s = GazeSettings.preset(.balanced); s.difficulty = .hardcore
         var h = Harness(settings: s)
         h.advance(1140)
-        h.send(.snooze(300)); #expect(h.scheduler.secondsUntilDue == 60)
+        h.send(.snooze(300)); #expect(h.scheduler.secondsUntilDue == 360) // the warning toast still snoozes
+        h.advance(300)
         let b = startedBreak(h.advance(60))
         #expect(b == BreakInfo(kind: .short, total: 20, remaining: 20, skip: .none, endEarlyAt: nil, snoozable: false))
         h.advance(18)
@@ -83,7 +84,7 @@ struct SchedulerCoreTests {
         var h2 = Harness(settings: .preset(.balanced)); let e2 = h2.send(.customBreak(10, .ui))
         #expect(e2.contains { if case .startBreak(let b) = $0 { b.total == 60 } else { false } })
         var h3 = Harness(settings: { var s = GazeSettings.preset(.balanced); s.difficulty = .casual; return s }())
-        #expect(startedBreak(h3.send(.customBreak(1, .demo))) == BreakInfo(kind: .custom, total: 5, remaining: 5, skip: .anytime, endEarlyAt: 4, snoozable: true))
+        #expect(startedBreak(h3.send(.customBreak(1, .demo))) == BreakInfo(kind: .custom, total: 5, remaining: 5, skip: .anytime, endEarlyAt: 4, snoozable: false))
     }
 
     @Test func endEarlyOnlyAfter80Percent() {
@@ -119,5 +120,87 @@ struct SchedulerCoreTests {
         #expect(h.scheduler.state == .paused(until: date("2026-12-14 10:16:40")))
         h.advance(900)
         #expect(h.scheduler.state == .working); #expect(h.scheduler.secondsUntilDue == 1100)
+    }
+
+    @Test func customBreakIsNotSnoozable() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(100)
+        h.send(.customBreak(30, .demo))
+        #expect(h.send(.snooze(300)).isEmpty)
+        #expect(isOnBreak(h.scheduler.state))
+        #expect(h.scheduler.secondsUntilDue == 1100); #expect(h.scheduler.snoozesRemaining == 3)
+    }
+
+    @Test func skippedCustomBreakStillGetsMinimumWarning() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1197)
+        #expect(h.scheduler.state == .countdown(3))
+        h.send(.customBreak(60, .ui)); h.advance(5)
+        let e = h.send(.skip)
+        #expect(e.contains(.showToast(.short, secondsLeft: 15)))
+        #expect(h.scheduler.state == .warning(secondsLeft: 15))
+    }
+
+    @Test func timedPauseExpiresOnMonotonicTimeNotWallClock() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(100)
+        h.send(.pause(.minutes(15)))
+        h.setWall(h.clock.wall.addingTimeInterval(-3600))
+        h.advance(900)
+        #expect(h.scheduler.state == .working)
+    }
+
+    @Test func snoozeFromBreakPanelEndsBreakAsSnoozed() {
+        var h = Harness(settings: .preset(.deepFocus)); h.advance(2700)
+        let e = h.send(.snooze(300))
+        #expect(e.contains(.endBreak(.snoozed)))
+        #expect(!e.contains { if case .record = $0 { true } else { false } })
+        #expect(h.scheduler.state == .working)
+        #expect(h.scheduler.secondsUntilDue == 300); #expect(h.scheduler.snoozesRemaining == 2)
+        h.advance(300); h.advance(30) // the same short break, taken
+        h.advance(2700); h.advance(30); h.advance(2700); h.advance(30)
+        #expect(h.scheduler.nextBreakKind == .long) // the snooze did not count as a short break
+    }
+
+    @Test func applyShorterIntervalRecomputesDue() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(600)
+        var s = GazeSettings.preset(.balanced); s.workInterval = 900
+        h.scheduler.apply(settings: s, at: h.input)
+        #expect(h.scheduler.secondsUntilDue == 300); #expect(h.scheduler.state == .working)
+    }
+
+    @Test func applyIntervalAlreadyPastGivesMinimumWarning() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1000)
+        var s = GazeSettings.preset(.balanced); s.workInterval = 900
+        let e = h.scheduler.apply(settings: s, at: h.input)
+        #expect(h.scheduler.state == .warning(secondsLeft: 15))
+        #expect(e.contains(.showToast(.short, secondsLeft: 15)))
+    }
+
+    @Test func applyLeavesBreakInProgressAlone() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1205)
+        var s = GazeSettings.preset(.balanced); s.workInterval = 900; s.shortBreak = 60
+        #expect(h.scheduler.apply(settings: s, at: h.input).isEmpty)
+        #expect(h.advance(15).contains(.endBreak(.taken)))
+        #expect(h.scheduler.secondsUntilDue == 900)
+    }
+
+    @Test func stopDuringUncreditedCustomBreakShowsNoToast() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1150)
+        h.send(.customBreak(60, .ui))
+        let e = h.send(.stop)
+        #expect(e.contains(.endBreak(.skipped)))
+        #expect(!e.contains { if case .showToast = $0 { true } else { false } })
+        #expect(!e.contains(.playSound(.headsUp)))
+        #expect(h.scheduler.state == .stopped)
+    }
+
+    @Test func snoozeIsAtLeastOneMinute() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1140)
+        h.send(.snooze(10)); #expect(h.scheduler.secondsUntilDue == 120)
+    }
+
+    @Test func applyUnrelatedChangeKeepsCountdown() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1197)
+        var s = GazeSettings.preset(.balanced); s.maxSnoozes = 5
+        #expect(h.scheduler.apply(settings: s, at: h.input).isEmpty)
+        #expect(h.scheduler.state == .countdown(3))
     }
 }
