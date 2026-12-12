@@ -1,0 +1,84 @@
+import Foundation
+
+/// How the scheduler starts, from the last stored state (spec §6 rule 11).
+public enum LaunchDecision: Equatable, Sendable {
+    case fresh
+    case restore(SchedulerSnapshot)
+    /// The snapshot is restored first, then the downtime is credited as an away (rule 2).
+    case creditAway(SchedulerSnapshot, away: TimeInterval)
+    /// A fresh full interval. The outcome is for the caller to record (kind and elapsed are in the stored snapshot).
+    case abandonBreak(BreakOutcome)
+    case safeMode
+}
+
+/// Unclean exits count toward the crash-loop guard for this long.
+let uncleanExitWindow: TimeInterval = 300
+
+/// Decides the launch and returns the unclean exits to store: the last 5 min, plus this launch when the last exit was unclean.
+public func decideLaunch(stored: StoredState?, now: Date, shortBreak: TimeInterval) -> (LaunchDecision, uncleanExits: [Date]) {
+    guard let stored else { return (.fresh, []) }
+    var exits = stored.uncleanExits.filter { now.timeIntervalSince($0) <= uncleanExitWindow }
+    if !stored.cleanExit { exits.append(now) }
+    if exits.count >= 2, !stored.cleanExit { return (.safeMode, exits) }
+    let s = stored.snapshot
+    // A break is never restored, even after a clean exit (quitting during a break ends it).
+    if s.stateTag == "onBreak" || (!stored.cleanExit && ["warning", "countdown", "holdingOff"].contains(s.stateTag)) {
+        let taken = s.breakInfo.map { (s.breakElapsed ?? $0.elapsed) >= 0.5 * $0.total } ?? false
+        return (.abandonBreak(taken ? .taken : .skipped), exits)
+    }
+    let downtime = now.timeIntervalSince(s.savedAt)
+    return (downtime >= shortBreak ? .creditAway(s, away: downtime) : .restore(s), exits)
+}
+
+extension Scheduler {
+    /// Takes the persistent part of the state. Timed pauses are stored as wall deadlines.
+    public func snapshot(wall: Date) -> SchedulerSnapshot {
+        var info: BreakInfo?
+        var paused: Date?
+        switch state {
+        case .onBreak(let i): info = i
+        case .paused(let until): paused = pauseEndMono.map { wall.addingTimeInterval($0 - lastMono) } ?? until
+        default: break
+        }
+        return SchedulerSnapshot(stateTag: state.phase, activeWork: activeWork, dueAtWork: dueAtWork, cycleCount: cycleCount,
+                                 snoozesUsed: snoozesUsed, breakInfo: info, breakElapsed: info?.elapsed,
+                                 pausedUntil: paused, savedAt: wall)
+    }
+
+    /// Starts from a launch decision. Emits nothing; the first tick shows whatever the restored state needs.
+    public init(settings: GazeSettings, calendar: Calendar, now: TickInput, launch: LaunchDecision) {
+        self.init(settings: settings, calendar: calendar, now: now)
+        switch launch {
+        case .fresh, .abandonBreak: break
+        case .safeMode: state = .safeMode
+        case .restore(let s): restore(s, wall: now.wall)
+        case .creditAway(let s, let away):
+            restore(s, wall: now.wall)
+            // shortcut: the natural-break stats record is dropped at launch; the app may record it from lastAway.
+            _ = endAway(away)
+            if isWorkPhase { state = .working } // no toast was shown, so let the first tick re-enter warning
+        }
+    }
+
+    private mutating func restore(_ s: SchedulerSnapshot, wall: Date) {
+        activeWork = s.activeWork
+        dueAtWork = s.dueAtWork
+        cycleCount = s.cycleCount
+        snoozesUsed = s.snoozesUsed
+        switch s.stateTag {
+        case "stopped": state = .stopped
+        case "safeMode": state = .safeMode
+        case "outsideOfficeHours": state = .outsideOfficeHours // the first tick re-checks the hours
+        case "paused":
+            // Wall deadline for both pause kinds: monotonic time does not carry over a relaunch.
+            if let until = s.pausedUntil, until <= wall { restoreWorking() } else { state = .paused(until: s.pausedUntil) }
+        case "onBreak": resetWork() // not reached via decideLaunch; a break is never restored
+        default: restoreWorking() // working, warning, countdown, deferred, holding off: signals re-decide on the next tick
+        }
+    }
+
+    private mutating func restoreWorking() {
+        dueAtWork = max(dueAtWork, activeWork + Self.minWarning)
+        state = .working
+    }
+}

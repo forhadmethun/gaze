@@ -23,6 +23,7 @@ public struct Scheduler: Sendable {
     var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int)? // for undoLastAway
     // Smart Pause and hold-off (rules 4, 5): see Scheduler+SmartPause.swift
     var hardReasons: Set<PauseReason> = [] // as of the last tick
+    var reasonsSeen = false // before the first tick, a call already on (at launch or restore) is not a call starting
     var softReasons: Set<PauseReason> = []
     var holdOffActive = false
     var softClock: TimeInterval = 0
@@ -125,13 +126,13 @@ public struct Scheduler: Sendable {
             fx = dismissWarning()
             state = .paused(until: pauseEnd(duration, from: input.wall))
             if case .minutes(let m) = duration { pauseEndMono = input.mono + TimeInterval(m) * 60 } else { pauseEndMono = nil }
-        case .resume:
-            guard case .paused = state else { return [] }
-            fx = resumeWork()
-        case .start:
+        case .resume where state == .safeMode, .start:
             guard state == .stopped || state == .safeMode else { return [] }
             resetWork()
             state = .working
+        case .resume:
+            guard case .paused = state else { return [] }
+            fx = resumeWork()
         case .stop, .enterSafeMode:
             if case .onBreak = state { fx = finishBreak(.skipped, thenWork: false) } else { fx = dismissWarning() }
             state = command.isSafeMode ? .safeMode : .stopped

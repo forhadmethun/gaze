@@ -8,7 +8,8 @@ extension Scheduler {
 
     /// Stores this tick's reasons. Returns true when a call reason (mic, camera, presenting) just started.
     mutating func observeReasons(_ a: Activity) -> Bool {
-        let callStarted = a.hardReasons.subtracting(hardReasons).contains(where: \.endsBreak)
+        let callStarted = reasonsSeen && a.hardReasons.subtracting(hardReasons).contains(where: \.endsBreak)
+        reasonsSeen = true
         hardReasons = a.hardReasons
         softReasons = a.softReasons
         holdOffActive = a.holdOff
