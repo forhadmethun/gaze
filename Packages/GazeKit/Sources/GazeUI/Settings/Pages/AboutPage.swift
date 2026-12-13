@@ -20,6 +20,9 @@ struct AboutPage: View {
                     Text(version).foregroundStyle(.secondary)
                 }
             }
+            Section {
+                Button("Show welcome again", action: model.actions.showWelcome)
+            }
             Section("Settings file") {
                 HStack {
                     Button("Export…", action: model.actions.exportSettings)

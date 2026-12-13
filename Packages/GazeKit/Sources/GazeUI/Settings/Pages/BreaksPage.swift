@@ -4,11 +4,6 @@ import SwiftUI
 struct BreaksPage: View {
     @Bindable var model: SettingsModel
 
-    private static let presets: [(PresetID, String)] = [
-        (.balanced, "Balanced"), (.deepFocus, "Deep Focus"), (.eyeCare, "Eye Care"),
-        (.wellness, "Wellness"), (.classicStretch, "Classic Stretch"), (.custom, "Custom"),
-    ]
-
     static func explanation(_ d: SkipDifficulty) -> String {
         switch d {
         case .casual: "Skip any time."
@@ -21,7 +16,9 @@ struct BreaksPage: View {
         Form {
             Section("Preset") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: Tokens.space[2])], spacing: Tokens.space[2]) {
-                    ForEach(Self.presets, id: \.0) { id, name in card(id, name) }
+                    ForEach(PresetCard.all, id: \.0) { id, name in
+                        PresetCard(id: id, name: name, selected: model.currentPreset == id) { model.choose(id) }
+                    }
                 }
             }
             Section("Schedule") {
@@ -78,28 +75,5 @@ struct BreaksPage: View {
     private func snoozeOption(_ i: Int) -> Binding<TimeInterval> {
         Binding { i < model.settings.snoozeOptions.count ? model.settings.snoozeOptions[i] : 60 }
             set: { if i < model.settings.snoozeOptions.count { model.settings.snoozeOptions[i] = $0 } }
-    }
-
-    private func card(_ id: PresetID, _ name: String) -> some View {
-        let selected = model.currentPreset == id
-        let p = GazeSettings.preset(id)
-        let detail = id == .custom ? "Your own values"
-            : "\(durationText(p.workInterval)) · \(durationText(p.shortBreak))" + (p.longBreak.map { " · \(durationText($0)) ×\(p.longEvery)" } ?? "")
-        return Button { if id != .custom { model.choose(id) } } label: {
-            VStack(alignment: .leading, spacing: Tokens.space[0]) {
-                Text(name).font(.headline)
-                Text(detail).font(.caption).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(Tokens.space[2])
-            .contentShape(Rectangle())
-            .background(selected ? Color.accentColor.opacity(0.18) : Color.clear,
-                        in: RoundedRectangle(cornerRadius: Tokens.controlRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Tokens.controlRadius, style: .continuous)
-                .strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: selected ? 1.5 : 0.5))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(name) preset, \(detail)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -104,4 +104,18 @@ import Testing
     @Test func unreadableImageLoadsAsNil() {
         #expect(BackgroundView.loadImage(URL(filePath: "/nonexistent.png"), maxPixel: 100) == nil)
     }
+
+    // MARK: onboarding (Task 20)
+
+    @Test(arguments: Array(0..<OnboardingView.pageCount), [ColorScheme.light, .dark])
+    func rendersEveryOnboardingCard(page: Int, scheme: ColorScheme) {
+        let v = OnboardingView(page: page, preset: .balanced, hasNotch: page == 1, choose: { _ in }, tryBreak: {}, start: {})
+        #expect(ImageRenderer(content: v.environment(\.colorScheme, scheme)).nsImage != nil)
+    }
+
+    @Test func onboardingPagingClamps() {
+        #expect(OnboardingView.page(0, moving: -1) == 0)
+        #expect(OnboardingView.page(0, moving: 1) == 1)
+        #expect(OnboardingView.page(3, moving: 1) == 3)
+    }
 }

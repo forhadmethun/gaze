@@ -147,3 +147,14 @@ Not run by the agent: these change system state.
 - [ ] Toggle off in System Settings, reopen Gaze Settings: toggle shows off.
 - [ ] A copy outside /Applications shows "Move Gaze to Applications to launch at login", toggle disabled.
 - [ ] Debug and Release run side by side, each with its own `~/Library/Application Support/<bundle id>/`.
+
+## Task 20: Onboarding (owner)
+
+Automated already: each of the 4 cards renders in light and dark; paging clamps at both ends. Agent run: with the Debug support folder removed, launch logged "onboarding window shown" (the folder was restored afterwards).
+- [ ] Fresh Debug support folder: the 560x460 glass welcome window opens on launch; the corners look right (no transparent sliver) on this macOS.
+- [ ] Card 1: picking a preset highlights it and applies at once (Settings > Breaks shows it selected). Light and dark both read well.
+- [ ] Card 2: menu-bar mock shown; the notch tip appears only on a notched Mac (or with one notched display attached).
+- [ ] Card 3: Smart Pause and "no permissions" text. Card 4: "Try a 5-second break" runs a 5 s break above the window; the window is still there after it.
+- [ ] Keys: Left/Right arrow go Back/Next, Return does Next, and Start on the last card. VoiceOver reads "Page 2 of 4" and the button labels.
+- [ ] Start and the red button both close it; relaunch does not show it again.
+- [ ] Settings > About > "Show welcome again" reopens it on card 1.

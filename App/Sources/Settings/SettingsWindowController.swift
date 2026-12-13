@@ -58,6 +58,7 @@ import UniformTypeIdentifiers
         a.loginItemRow = { LoginItem.row }
         a.openLoginItemsSettings = { SMAppService.openSystemSettingsLoginItems() }
         a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
+        a.showWelcome = { OnboardingWindowController.shared.show() }
         a.chooseApps = { [weak self] in self?.chooseApps() ?? [] }
         a.chooseImage = { Self.choose(files: true) }
         a.chooseFolder = { Self.choose(files: false) }

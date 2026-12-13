@@ -50,6 +50,8 @@ LoginItem.sync(engine)
         self.statusItem = statusItem
         self.hotKey = hotKey
         SettingsWindowController.shared.engine = engine
+        OnboardingWindowController.shared.engine = engine
+        if !engine.settings.onboardingDone { OnboardingWindowController.shared.show() }
         pendingURLs.forEach { URLCommandHandler.handle($0, engine: engine) }
         pendingURLs = []
     }

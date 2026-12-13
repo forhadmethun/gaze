@@ -28,6 +28,7 @@ public struct SettingsActions {
     public var importSettings: () -> Void = {}
     public var restoreDefaults: () -> Void = {}
     public var revealSettingsFile: () -> Void = {}
+    public var showWelcome: () -> Void = {}
 
     public init(commit: @escaping (GazeSettings) -> Void) { self.commit = commit }
 }
@@ -53,10 +54,7 @@ public struct SettingsActions {
 
     /// A preset card sets only the work and break values; everything else stays.
     public func choose(_ id: PresetID) {
-        let p = GazeSettings.preset(id)
-        settings.workInterval = p.workInterval; settings.shortBreak = p.shortBreak
-        settings.longBreak = p.longBreak; settings.longEvery = p.longEvery
-        settings.preset = id
+        settings.applyPreset(id)
     }
 
     /// Shows settings that are already saved (window opened, import, restore defaults) without committing them again.
@@ -88,5 +86,15 @@ public struct SettingsActions {
             guard !Task.isCancelled else { return }
             self?.flush()
         }
+    }
+}
+
+extension GazeSettings {
+    /// Only the work and break values change; everything else stays. Shared by the preset cards and onboarding.
+    public mutating func applyPreset(_ id: PresetID) {
+        let p = GazeSettings.preset(id)
+        workInterval = p.workInterval; shortBreak = p.shortBreak
+        longBreak = p.longBreak; longEvery = p.longEvery
+        preset = id
     }
 }
