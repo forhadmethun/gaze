@@ -42,7 +42,7 @@ public struct Scheduler: Sendable {
     var plannedOnBreak: UUID? // the planned break in progress
     var plannedWall: Date // wall time of the last tick
     var plannedAwaySpans: [Range<Date>] = [] // finished away periods in wall time, for windows
-    var plannedCache: (day: Range<Date>, occurrences: [PlannedOccurrence])? // reset when settings change
+    var plannedCache: (day: Range<Date>, zone: TimeZone, occurrences: [PlannedOccurrence])? // reset when settings change
 
     public init(settings: GazeSettings, calendar: Calendar, now: TickInput) {
         self.settings = settings.validated()

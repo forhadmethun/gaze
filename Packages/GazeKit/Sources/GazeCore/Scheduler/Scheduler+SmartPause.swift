@@ -30,7 +30,9 @@ extension Scheduler {
     /// One tick in `deferred`: deferral and soft clocks, overtime nudge, cooldown, exit to a 15 s warning.
     mutating func updateDeferral(_ delta: TimeInterval) -> [Effect] {
         let present = awayStart == nil // away time is a natural break, not deferral
-        if present, cooldownElapsed == nil { deferredSeconds += delta } // a reason was active up to the last tick
+        // A reason was active up to the last tick. Waiting only for a planned break is not Smart Pause deferral.
+        let smartPause = if case .deferred(let r) = state { r.contains { !$0.isPlanned } } else { false }
+        if present, cooldownElapsed == nil, smartPause { deferredSeconds += delta }
         var expired = false
         if present, let cap = settings.maxSoftDeferral, !softExhausted, hardReasons.isEmpty, plannedReason == nil, !softReasons.isEmpty {
             softClock += delta

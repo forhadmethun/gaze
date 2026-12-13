@@ -132,3 +132,13 @@ private func startsBreak(_ effects: [Effect]) -> Bool {
     h.setWall(h.clock.wall.addingTimeInterval(7200)); h.advance(1); #expect(h.scheduler.secondsUntilDue == 599)
     h.setWall(h.clock.wall.addingTimeInterval(-86400)); h.advance(1); #expect(h.scheduler.secondsUntilDue == 598)
 }
+
+@Test func lockAcrossOfficeStartCreditsOnlyInHoursAway() {
+    var h = Harness(settings: settings(weekdays9to5), wall: date("2026-12-14 18:00:00"))
+    h.advance(1, Activity(events: [.init(kind: .lock, mono: h.mono)])) // locked overnight, outside hours
+    h.jump(53998, idle: 0) // Tuesday 08:59:59, still locked
+    h.advance(1) // 09:00:00: hours start
+    h.advance(599)
+    let e = h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)])) // 09:10:00, stamped 09:09:59
+    #expect(e.contains(.record(.naturalBreak(.short, 599)))) // the in-hours part, not 15 h
+}

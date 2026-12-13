@@ -41,7 +41,7 @@ extension Scheduler {
             guard delta > Self.maxTickGap else { return (delta, []) }
             let away = watching ? 0 : min(delta, a.idleSeconds)
             if away > 0 { notePlannedAway(from: input.mono - away, to: input.mono, input) }
-            if away >= settings.shortBreak { return (0, endAway(away)) }
+            if away >= settings.shortBreak { return (0, endAway(naturalAway(from: input.mono - away, to: input.mono, input))) }
             return (delta - away, [])
         }
         if idleAway || !awayConditions.isEmpty {
@@ -51,7 +51,7 @@ extension Scheduler {
         let end = returnAt ?? input.mono
         notePlannedAway(from: start, to: end, input)
         // shortcut: work between the return and this tick (under 1 s) is dropped.
-        return (0, endAway(max(0, end - start)))
+        return (0, endAway(naturalAway(from: start, to: end, input)))
     }
 
     /// Starts (or backdates) the away at `t`, removing work already counted after it.

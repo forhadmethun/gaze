@@ -52,16 +52,16 @@ extension Scheduler {
     // MARK: - Windows
 
     /// Enabled windows starting yesterday, today and tomorrow, sorted by start. Cached per local day: calendar math every tick is slow.
-    /// Rebuilt whenever `wall` leaves the cached day, so clock and time-zone changes need no special path.
+    /// Rebuilt when `wall` leaves the cached day (clock changes) or the calendar's time zone changes (`.autoupdatingCurrent`).
     func plannedOccurrences(around wall: Date) -> [PlannedOccurrence] {
-        if let c = plannedCache, c.day.contains(wall) { return c.occurrences }
+        if let c = plannedCache, c.day.contains(wall), c.zone == calendar.timeZone { return c.occurrences }
         return plannedOccurrences(around: wall, days: -1...1)
     }
 
     mutating func refreshPlannedCache(_ wall: Date) {
-        if let c = plannedCache, c.day.contains(wall) { return }
+        if let c = plannedCache, c.day.contains(wall), c.zone == calendar.timeZone { return }
         guard let day = calendar.dateInterval(of: .day, for: wall) else { plannedCache = nil; return }
-        plannedCache = (day.start..<day.end, plannedOccurrences(around: wall, days: -1...1))
+        plannedCache = (day.start..<day.end, calendar.timeZone, plannedOccurrences(around: wall, days: -1...1))
     }
 
     func plannedOccurrences(around wall: Date, days: ClosedRange<Int>) -> [PlannedOccurrence] {
@@ -105,6 +105,20 @@ extension Scheduler {
         plannedAwaySpans.append(s..<max(s, e))
     }
 
+    /// The part of an away `[start, end]` (mono) left for a natural break: an unresolved window it overlaps owns its share.
+    /// A window that ended during the away owns everything up to its end (it auto-completes or is skipped);
+    /// a window still open owns everything from its start (the late pick-up runs only what is still owed).
+    func naturalAway(from start: TimeInterval, to end: TimeInterval, _ input: TickInput) -> TimeInterval {
+        var s = start, e = end
+        let mono = { (d: Date) in input.mono - input.wall.timeIntervalSince(d) }
+        for o in plannedOccurrences(around: input.wall) where !isResolved(o) {
+            let ws = mono(o.start), we = mono(o.end)
+            guard ws < e, we > s else { continue }
+            if we <= e { s = max(s, we) } else { e = min(e, ws) }
+        }
+        return max(0, e - s)
+    }
+
     /// Seconds of the window up to now that the user was away, the current away included.
     func awayInside(_ o: PlannedOccurrence, _ input: TickInput) -> TimeInterval {
         var spans = plannedAwaySpans
@@ -143,7 +157,10 @@ extension Scheduler {
         // Windows that ended since the last tick, never started: away the whole time is a taken break.
         for o in plannedOccurrences(around: now) where !isResolved(o) && o.end > plannedWall && o.end <= now {
             if plannedRun?.occurrence == o { fx += clearPlannedRun() }
-            fx += resolvePlanned(o, awayInside(o, input) >= o.plan.duration ? .autoCompleted : .skipped)
+            let auto = awayInside(o, input) >= o.plan.duration
+            // The auto-complete owns the away so far: the return credits only away time after the window.
+            if auto, awayStart != nil { markBreakEnd(input.mono - now.timeIntervalSince(o.end)) }
+            fx += resolvePlanned(o, auto ? .autoCompleted : .skipped)
         }
         let target = plannedOccurrences(around: now)
             .first { !isResolved($0) && now >= $0.start - settings.warnLead && now < $0.end }
@@ -192,7 +209,8 @@ extension Scheduler {
             return [.showPlannedPrompt(PlannedPrompt(id: o.plan.id, name: o.plan.name, symbol: o.plan.symbol,
                                                      remaining: remaining(o, input)))]
         case .prompt:
-            return [] // stays open until answered or the window ends
+            // §8.2.13: an open prompt closes at the 25% line, as a skip.
+            return belowQuarter(o, now) ? clearPlannedRun() + resolvePlanned(o, .skipped) : []
         case .snoozed(let until):
             if belowQuarter(o, now) { return clearPlannedRun() + resolvePlanned(o, .skipped) }
             guard input.mono >= until else { return [] }

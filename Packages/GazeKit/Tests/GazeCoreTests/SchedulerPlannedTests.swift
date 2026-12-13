@@ -33,6 +33,10 @@ private func prompt(_ remaining: TimeInterval) -> Effect {
 
 private func event(_ kind: AwayEvent.Kind, _ h: Harness) -> Activity { Activity(events: [.init(kind: kind, mono: h.mono)]) }
 
+private func naturalBreaks(_ effects: [Effect]) -> [Effect] {
+    effects.filter { if case .record(.naturalBreak) = $0 { true } else { false } }
+}
+
 private let zoom = Activity(hardReasons: [.meeting(app: "zoom.us")])
 
 /// Sleeps at 10:25:00 and wakes `minutes` later with one tick.
@@ -80,7 +84,10 @@ struct SchedulerPlannedTests {
         #expect(!e.contains { if case .showToast(.short, _) = $0 { true } else { false } })
         #expect(starts(e).isEmpty)
         #expect(!e.contains { if case .overtimeNudge = $0 { true } else { false } })
-        #expect(starts(h.advance(1), .planned).count == 1) // 10:30:00
+        let start = h.advance(1)
+        #expect(starts(start, .planned).count == 1) // 10:30:00
+        // Waiting for a planned break is not Smart Pause deferral.
+        #expect(!(e + start).contains { if case .record(.deferred) = $0 { true } else { false } })
     }
 
     @Test func skippedPlannedReschedulesRegularIn15s() {
@@ -97,7 +104,13 @@ struct SchedulerPlannedTests {
         e += h.advance(120) // through 10:36:59
         #expect(starts(e).isEmpty && prompts(e).isEmpty)
         #expect(h.advance(1).contains(prompt(180))) // 10:37:00
-        #expect(starts(h.advance(179), .short).isEmpty) // prompt open through 10:39:59
+        let open = h.advance(30) // through 10:37:30: exactly 150 s (25%) left, not below the line
+        #expect(!open.contains(.hidePlannedPrompt) && starts(open).isEmpty)
+        let closed = h.advance(1) // 10:37:31: 149 s left < 150 s
+        #expect(closed.contains(.hidePlannedPrompt))
+        #expect(plannedRecords(closed) == [.skipped])
+        #expect(closed.contains(.showToast(.short, secondsLeft: 15))) // the held regular break, at once
+        #expect(h.scheduler.state == .warning(secondsLeft: 15))
     }
 
     @Test func underQuarterLeftSkipsSilently() {
@@ -116,6 +129,40 @@ struct SchedulerPlannedTests {
         e += h.advance(1, event(.unlock, h)) // 10:41:00
         #expect(plannedRecords(e) == [.autoCompleted])
         #expect(starts(e, .planned).isEmpty && prompts(e).isEmpty)
+        // The window owns the away up to 10:40:00; only 10:40:00–10:40:59 (59 s ≥ short break 20 s) is a natural break.
+        // So the cycle advances twice: once for the planned break, once for the 59 s after it.
+        #expect(naturalBreaks(e) == [.record(.naturalBreak(.short, 59))])
+        #expect(h.scheduler.cycleCount == 2)
+        #expect(h.scheduler.lastAway == AwayRecord(duration: 59, credited: .short, undoable: true))
+    }
+
+    @Test func returnJustAfterWindowAdvancesCycleOnce() {
+        var h = Harness(settings: settings()); h.advance(1739)
+        var e = h.advance(1, event(.lock, h)) // 10:29:00
+        e += h.advance(669)
+        e += h.advance(1, event(.unlock, h)) // 10:40:10; away after the window 9 s < short break
+        #expect(plannedRecords(e) == [.autoCompleted])
+        #expect(naturalBreaks(e).isEmpty)
+        #expect(h.scheduler.cycleCount == 1)
+    }
+
+    @Test func sleepThroughWholeWindowCreditsOnlyAfterIt() {
+        let (h, e) = sleepAndWake(at: 41) // 10:25:00–10:41:00, no tick inside the window
+        #expect(plannedRecords(e) == [.autoCompleted])
+        #expect(naturalBreaks(e) == [.record(.naturalBreak(.short, 60))]) // 10:40:00–10:41:00 only
+        #expect(h.scheduler.cycleCount == 2)
+    }
+
+    @Test func partialAwayIsNotAlsoNatural() throws {
+        var h = Harness(settings: settings()); h.advance(1739)
+        var e = h.advance(1, event(.lock, h)) // 10:29:00, lock stamped 10:28:59
+        e += h.advance(239)
+        e += h.advance(1, event(.unlock, h)) // 10:33:00, unlock stamped 10:32:59
+        // Only the 61 s before the window is natural; 10:30:00–10:32:59 belongs to the planned break.
+        #expect(naturalBreaks(e) == [.record(.naturalBreak(.short, 61))])
+        #expect(e.contains(prompt(420)))
+        let info = try #require(starts(h.send(.plannedStart(lunch.id)), .planned).first)
+        #expect(info.total == 420)
     }
 
     @Test func sleepThroughStartPromptsOnWake() {
