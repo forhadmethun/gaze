@@ -49,7 +49,8 @@ import GazeCore
             // .text has no icon, unless there is no text either: the item must never be empty.
             button.image = style == .text && title != nil ? nil : Self.eye
         }
-        if lastTitle != .some(title) {
+        // A style change alone (icon+text to text) changes the leading space, so rebuild then too.
+        if lastStyle != style || lastTitle != .some(title) {
             button.attributedTitle = NSAttributedString(string: title.map { button.image == nil ? $0 : " " + $0 } ?? "",
                                                         attributes: [.font: Self.font])
             button.setAccessibilityLabel(title.map { "Gaze, \($0)" } ?? "Gaze")

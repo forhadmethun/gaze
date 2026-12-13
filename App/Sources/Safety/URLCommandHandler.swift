@@ -17,6 +17,7 @@ import os
         case ("pause", _):
             if let m = number("minutes") { engine.send(.pause(.minutes(Int(min(max(m, 1), 1440))))) } else { engine.send(.pause(.indefinitely)) }
         case ("resume", _): engine.send(.resume)
+        case ("settings", _): SettingsWindowController.shared.show() // opens the window only; URLs never change settings
         case ("status", _): log.info("status \(String(describing: engine.scheduler.state), privacy: .public)")
         case ("presenting", _):
             switch query.first(where: { $0.name == "on" })?.value?.lowercased() {

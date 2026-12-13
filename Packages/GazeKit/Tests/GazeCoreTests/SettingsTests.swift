@@ -64,3 +64,37 @@ import Testing
     try Data("junk".utf8).write(to: file)
     #expect(throws: (any Error).self) { try store.importSettings(from: file) }
 }
+
+@Test func editingAPresetValueFlipsToCustom() {
+    var s = GazeSettings.preset(.deepFocus)
+    s.workInterval = 1000
+    #expect(s.normalizedPreset().preset == .custom)
+}
+
+@Test func presetValuesMatchTheirPreset() {
+    var s = GazeSettings.preset(.eyeCare)
+    s.difficulty = .hardcore // only work/break values decide the preset
+    #expect(s.normalizedPreset().preset == .eyeCare)
+    s.preset = .custom
+    s.workInterval = 2700; s.shortBreak = 30; s.longBreak = 300; s.longEvery = 3
+    #expect(s.normalizedPreset().preset == .deepFocus)
+    #expect(s.normalizedPreset().workInterval == 2700)
+}
+
+@Test func exportImportRoundTripsEditedSettings() throws {
+    let store = SettingsStore(directory: tempDir())
+    var s = GazeSettings.preset(.wellness)
+    s.difficulty = .hardcore; s.maxSoftDeferral = nil; s.smartPause.deepFocusApps = [DeepFocusApp(bundleID: "com.apple.dt.Xcode", mode: .open)]
+    s.officeHours.enabled = true; s.officeHours.days = [2, 4]; s.menuBarStyle = .progressRing
+    try store.save(s)
+    let file = tempDir().appending(path: "export.json")
+    try store.export(to: file)
+    #expect(try store.importSettings(from: file) == s)
+}
+
+@Test func neverSoftDeferralSurvivesSave() throws {
+    let store = SettingsStore(directory: tempDir())
+    var s = GazeSettings(); s.maxSoftDeferral = nil
+    try store.save(s)
+    #expect(store.load().maxSoftDeferral == nil)
+}

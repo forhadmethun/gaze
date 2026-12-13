@@ -7,6 +7,7 @@ import os
 @MainActor final class Engine {
     private(set) var scheduler: Scheduler
     private(set) var settings: GazeSettings
+    let settingsStore: SettingsStore
     private let stateStore: StateStore
     private let hub: SignalHub
     private let runner: EffectRunner
@@ -21,13 +22,7 @@ import os
 
     #if DEBUG
     /// Debug menu: work 30 s, break 10 s, toast 10 s ahead, kept in memory only. Never compiled into Release.
-    var shortTimers = false {
-        didSet {
-            var s = settings
-            if shortTimers { s.workInterval = 30; s.shortBreak = 10; s.warnLead = 10 }
-            run(scheduler.apply(settings: s, at: input(), unclamped: shortTimers))
-        }
-    }
+    var shortTimers = false { didSet { applySettings() } }
 
     /// The interval the ring is measured against.
     var workInterval: TimeInterval { shortTimers ? 30 : settings.workInterval }
@@ -52,6 +47,7 @@ import os
         }
         Self.log.info("launch decision \(String(describing: decision), privacy: .public)")
         self.settings = settings
+        self.settingsStore = settingsStore
         self.stateStore = stateStore
         self.hub = hub
         self.presenting = presenting
@@ -68,6 +64,23 @@ import os
         t.resume()
         timer = t
         updateNapGuard()
+    }
+
+    /// Settings window: save, then hand the scheduler the new values (the Debug short-timers override stays on top).
+    func update(settings new: GazeSettings) {
+        settings = new
+        do { try settingsStore.save(new) } catch { Self.log.error("settings save failed: \(error, privacy: .public)") }
+        applySettings()
+    }
+
+    private func applySettings() {
+        #if DEBUG
+        var s = settings
+        if shortTimers { s.workInterval = 30; s.shortBreak = 10; s.warnLead = 10 }
+        run(scheduler.apply(settings: s, at: input(), unclamped: shortTimers))
+        #else
+        run(scheduler.apply(settings: settings, at: input()))
+        #endif
     }
 
     func send(_ command: Command) { run(scheduler.handle(command, at: input())) }

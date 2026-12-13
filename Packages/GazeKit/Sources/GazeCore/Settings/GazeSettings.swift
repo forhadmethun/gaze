@@ -147,6 +147,26 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         case showOnAllDisplays, launchAtLogin, onboardingDone
     }
 
+    /// Synthesized encoding drops nil keys, so a "Never" `maxSoftDeferral` would reload as the default. Write it as null.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(schemaVersion, forKey: .schemaVersion); try c.encode(preset, forKey: .preset)
+        try c.encode(workInterval, forKey: .workInterval); try c.encode(shortBreak, forKey: .shortBreak)
+        try c.encodeIfPresent(longBreak, forKey: .longBreak); try c.encode(longEvery, forKey: .longEvery)
+        try c.encode(warnLead, forKey: .warnLead); try c.encode(countdownLead, forKey: .countdownLead)
+        try c.encode(difficulty, forKey: .difficulty); try c.encode(snoozeOptions, forKey: .snoozeOptions)
+        try c.encode(maxSnoozes, forKey: .maxSnoozes); try c.encode(snoozeOnlyDuringWarning, forKey: .snoozeOnlyDuringWarning)
+        try c.encode(idleThreshold, forKey: .idleThreshold); try c.encode(cooldown, forKey: .cooldown)
+        try c.encode(maxSoftDeferral, forKey: .maxSoftDeferral); try c.encode(holdOffCap, forKey: .holdOffCap)
+        try c.encode(officeHours, forKey: .officeHours); try c.encode(tomorrowFallbackHour, forKey: .tomorrowFallbackHour)
+        try c.encode(smartPause, forKey: .smartPause)
+        try c.encode(menuBarStyle, forKey: .menuBarStyle); try c.encode(menuBarMode, forKey: .menuBarMode)
+        try c.encode(hideMenuBarIcon, forKey: .hideMenuBarIcon)
+        try c.encode(appearance, forKey: .appearance); try c.encode(content, forKey: .content); try c.encode(sounds, forKey: .sounds)
+        try c.encode(showOnAllDisplays, forKey: .showOnAllDisplays); try c.encode(launchAtLogin, forKey: .launchAtLogin)
+        try c.encode(onboardingDone, forKey: .onboardingDone)
+    }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = GazeSettings()

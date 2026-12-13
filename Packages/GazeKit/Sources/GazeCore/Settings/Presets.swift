@@ -14,3 +14,13 @@ extension GazeSettings {
         return s
     }
 }
+
+extension GazeSettings {
+    /// Sets `preset` to the preset whose work and break values these match, or `.custom` when none does.
+    public func normalizedPreset() -> GazeSettings {
+        func key(_ s: GazeSettings) -> [TimeInterval?] { [s.workInterval, s.shortBreak, s.longBreak, TimeInterval(s.longEvery)] }
+        var s = self
+        s.preset = PresetID.allCases.first { $0 != .custom && key(.preset($0)) == key(self) } ?? .custom
+        return s
+    }
+}

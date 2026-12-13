@@ -1,0 +1,79 @@
+import GazeCore
+import Observation
+import SwiftUI
+
+/// What the Settings pages ask the app to do. The app target fills these in; previews and tests use the defaults.
+public struct SettingsActions {
+    /// Saves and applies validated settings (spec §9: every change saves debounced 300 ms).
+    public var commit: (GazeSettings) -> Void
+    public var setLaunchAtLogin: (Bool) -> Void = { _ in }
+    public var previewBreak: () -> Void = {}
+    /// Bundle ids of apps the user picked, or empty if cancelled.
+    public var chooseApps: () -> [String] = { [] }
+    /// Connected cameras as (UID, name).
+    public var cameras: () -> [(uid: String, name: String)] = { [] }
+    public var exportSettings: () -> Void = {}
+    public var importSettings: () -> Void = {}
+    public var restoreDefaults: () -> Void = {}
+    public var revealSettingsFile: () -> Void = {}
+
+    public init(commit: @escaping (GazeSettings) -> Void) { self.commit = commit }
+}
+
+/// The in-progress settings the pages edit. Edits commit after a quiet `debounce`, validated and with the preset normalized.
+@Observable @MainActor public final class SettingsModel {
+    public var settings: GazeSettings {
+        didSet { if settings != committed { schedule() } }
+    }
+    @ObservationIgnored public var actions: SettingsActions
+    @ObservationIgnored public var debounce: Duration = .milliseconds(300)
+    @ObservationIgnored private var committed: GazeSettings
+    @ObservationIgnored private var pending: Task<Void, Never>?
+
+    public init(settings: GazeSettings, actions: SettingsActions) {
+        self.settings = settings
+        committed = settings
+        self.actions = actions
+    }
+
+    /// The preset the current values match, live (the saved `preset` field catches up on commit).
+    public var currentPreset: PresetID { settings.normalizedPreset().preset }
+
+    /// A preset card sets only the work and break values; everything else stays.
+    public func choose(_ id: PresetID) {
+        let p = GazeSettings.preset(id)
+        settings.workInterval = p.workInterval; settings.shortBreak = p.shortBreak
+        settings.longBreak = p.longBreak; settings.longEvery = p.longEvery
+        settings.preset = id
+    }
+
+    /// Shows settings that are already saved (window opened, import, restore defaults) without committing them again.
+    public func reset(to s: GazeSettings) {
+        pending?.cancel()
+        committed = s
+        settings = s
+    }
+
+    /// Commits a pending edit now (window closing, app quitting, before export).
+    public func flush() {
+        guard pending != nil else { return }
+        pending?.cancel()
+        pending = nil
+        let s = settings.validated().normalizedPreset()
+        committed = s
+        if settings != s { settings = s }
+        actions.commit(s)
+    }
+
+    /// Office hours must keep at least one day, so the last checked day cannot be unchecked.
+    public static func canToggle(day: Int, in hours: OfficeHours) -> Bool { hours.days != [day] }
+
+    private func schedule() {
+        pending?.cancel()
+        pending = Task { [weak self, debounce] in
+            try? await Task.sleep(for: debounce)
+            guard !Task.isCancelled else { return }
+            self?.flush()
+        }
+    }
+}

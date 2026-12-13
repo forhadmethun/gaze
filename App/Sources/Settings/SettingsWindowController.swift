@@ -1,0 +1,119 @@
+import AppKit
+import GazeCore
+import GazeSignals
+import GazeUI
+import os
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The Settings window: an own `NSWindow` (not a SwiftUI `Settings` scene), 880×600, reused while open.
+@MainActor final class SettingsWindowController: NSObject, NSWindowDelegate {
+    static let shared = SettingsWindowController()
+    weak var engine: Engine?
+    private var window: NSWindow?
+    private var model: SettingsModel?
+    private let log = Logger(category: "settings")
+
+    /// The user asked for Settings, so activating is allowed here (never for a break).
+    func show() {
+        guard let engine else { return }
+        let model = model ?? SettingsModel(settings: engine.settings, actions: actions())
+        self.model = model
+        if window?.isVisible != true { model.reset(to: engine.settings) }
+        let window = window ?? makeWindow(model)
+        self.window = window
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// Saves an edit still inside the debounce (window closing, app quitting).
+    func flush() { model?.flush() }
+
+    func windowWillClose(_ notification: Notification) { flush() }
+
+    private func makeWindow(_ model: SettingsModel) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 600),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.title = "Gaze Settings"
+        window.contentViewController = NSHostingController(rootView: SettingsRootView(model: model))
+        window.setContentSize(NSSize(width: 880, height: 600))
+        window.contentMinSize = NSSize(width: 880, height: 600)
+        window.isReleasedWhenClosed = false
+        // Opens on the current Space, also over another app's fullscreen Space.
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.delegate = self
+        window.center()
+        return window
+    }
+
+    private func actions() -> SettingsActions {
+        var a = SettingsActions { [weak self] in self?.engine?.update(settings: $0) }
+        // Task 19: replace with SMAppService.mainApp register/unregister (the setting itself is already saved).
+        a.setLaunchAtLogin = { _ in }
+        a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
+        a.chooseApps = { [weak self] in self?.chooseApps() ?? [] }
+        a.cameras = { CameraSignal.devices() }
+        a.exportSettings = { [weak self] in self?.exportSettings() }
+        a.importSettings = { [weak self] in self?.importSettings() }
+        a.restoreDefaults = { [weak self] in self?.restoreDefaults() }
+        a.revealSettingsFile = { [weak self] in
+            self?.flush()
+            NSWorkspace.shared.activateFileViewerSelecting([Paths.support.appending(path: "settings.json")])
+        }
+        return a
+    }
+
+    private func chooseApps() -> [String] {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(filePath: "/Applications")
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Choose"
+        guard panel.runModal() == .OK else { return [] }
+        return panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }
+    }
+
+    private func exportSettings() {
+        guard let engine else { return }
+        flush() // export reads the saved file
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "Gaze Settings.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try engine.settingsStore.export(to: url) } catch { alert("Couldn't export settings", error, detail: "The settings were not written.") }
+    }
+
+    /// A bad file shows an alert and changes nothing.
+    private func importSettings() {
+        guard let engine else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let s = try engine.settingsStore.importSettings(from: url).normalizedPreset()
+            model?.reset(to: s)
+            engine.update(settings: s)
+        } catch {
+            alert("Couldn't import settings", error, detail: "The file isn't valid Gaze settings. Nothing was changed.")
+        }
+    }
+
+    /// Confirmed in the About page. Onboarding and launch-at-login are system state, not preferences, so they stay.
+    private func restoreDefaults() {
+        guard let engine else { return }
+        var s = GazeSettings()
+        s.onboardingDone = engine.settings.onboardingDone
+        s.launchAtLogin = engine.settings.launchAtLogin
+        model?.reset(to: s)
+        engine.update(settings: s)
+    }
+
+    private func alert(_ title: String, _ error: Error, detail: String) {
+        log.error("\(title, privacy: .public): \(error, privacy: .public)")
+        let a = NSAlert()
+        a.messageText = title
+        a.informativeText = "\(detail)\n\n\(error.localizedDescription)"
+        if let window { a.beginSheetModal(for: window) } else { a.runModal() }
+    }
+}

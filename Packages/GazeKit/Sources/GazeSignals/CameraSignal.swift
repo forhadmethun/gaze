@@ -39,6 +39,15 @@ import GazeCore
         for device in running where !ignore.contains(device.uid) { activity.hardReasons.insert(.camera(device: device.name)) }
     }
 
+    /// Every connected camera as (UID, name), for the Settings ignore list. Reads properties only, no permission.
+    public static func devices() -> [(uid: String, name: String)] {
+        let devices = ids(CMIOObjectID(kCMIOObjectSystemObject), CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices)) ?? []
+        return devices.compactMap { device in
+            guard let uid = string(device, CMIOObjectPropertySelector(kCMIODevicePropertyDeviceUID)) else { return nil }
+            return (uid, string(device, CMIOObjectPropertySelector(kCMIOObjectPropertyName)) ?? "Camera")
+        }
+    }
+
     // MARK: CoreMediaIO
 
     fileprivate func refresh() {

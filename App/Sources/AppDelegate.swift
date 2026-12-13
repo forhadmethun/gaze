@@ -1,7 +1,6 @@
 import AppKit
 import GazeCore
 import GazeSignals
-import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -43,12 +42,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let hotKey = EmergencyHotKey { [weak engine] in engine?.emergencyExit() }
         hotKey.register()
-        TerminationHandler.install { [weak engine] in engine?.shutDown() }
+        TerminationHandler.install { [weak engine] in SettingsWindowController.shared.flush(); engine?.shutDown() }
         engine.start()
         statusItem.refresh()
         self.engine = engine
         self.statusItem = statusItem
         self.hotKey = hotKey
+        SettingsWindowController.shared.engine = engine
         pendingURLs.forEach { URLCommandHandler.handle($0, engine: engine) }
         pendingURLs = []
     }
@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        SettingsWindowController.shared.flush()
         engine?.shutDown()
     }
 
@@ -68,8 +69,5 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func showSettings() {
-        // shortcut: the Settings window arrives in Task 15; until then this only logs.
-        Logger(category: "app").info("Settings requested")
-    }
+    private func showSettings() { SettingsWindowController.shared.show() }
 }

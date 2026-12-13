@@ -86,3 +86,17 @@ Note: Smart Pause reasons are only polled within 2 min of a break, while deferre
 - [ ] Mode `foregroundFullscreen`: only fullscreen Xcode defers. Mode `open`: any running Xcode defers.
 - [ ] Right-click menu: "I'm presenting" shows a checkmark when on; the menu bar shows "Presenting" at the due time. Relaunching clears it.
 - [ ] With video playing 31 min past due, the warning appears anyway (soft cap).
+
+## Task 15: Settings window (owner)
+
+Run `make run`, then open Settings from the Quick Look popover (or `open -g "gaze-dev://settings"`). Automated already (see task-15 report): preset normalization, debounced validated commit, export/import round trip, "Never" soft-deferral persisting, render smoke for every page; live, `gaze-dev://settings` opened an 880×600 window without a crash.
+- [ ] Change one control on every page (General, Breaks, Smart Pause), quit, relaunch: every value is kept.
+- [ ] Set Work to 5 min: the menu-bar countdown changes within 1 s.
+- [ ] Pick the Deep Focus card, then change Short break: the Custom card lights up. Set the values back: Deep Focus lights up again.
+- [ ] Switch menu-bar style Icon / Text / Icon + text / Ring: the item updates at once with no stray leading space. Hide menu bar icon: the item disappears; open the app again from Finder: Settings opens; un-hide: the item comes back.
+- [ ] Office hours: the last checked day cannot be unchecked.
+- [ ] The live preview (break screen + toast) changes as you edit break length, difficulty (Hardcore hides the pills), snooze options and heads-up time. "Preview break" shows a 5 s break.
+- [ ] Mic ignore "Choose app…" opens /Applications and adds the bundle id. The camera list shows your cameras by name. Deep-focus "Add app…" adds a row with a mode picker.
+- [ ] About: Export…, then change a value, then Import… the exported file: the old value is back. Import a non-JSON file: an alert, nothing changes. Restore defaults… asks first, then resets. Reveal settings file opens Finder on settings.json.
+- [ ] Put Safari in fullscreen, open Settings from the popover: the window shows over it.
+- [ ] With Debug short timers on, edit a setting: short timers stay in force.
