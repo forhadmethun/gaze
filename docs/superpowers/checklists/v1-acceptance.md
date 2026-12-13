@@ -62,3 +62,13 @@ Automated already (see task-12 report): toast and pill windows appear at `.statu
 - [ ] Put Safari in fullscreen. The toast and pill show over it.
 - [ ] With VoiceOver on, the toast announces "Short break in 10 seconds".
 - [ ] Overtime pill: keep a fullscreen app frontmost past the due by 10 min (default soft cap is 30 min). An amber pill "You've been going 10 min past your break" shows for 8 s.
+
+## Task 13: microphone and camera (owner)
+
+Run `make run`, then `open -g "gaze-dev://debug/short?on=1"`. Automated already (see task-13 report): attribution and ignore-matching unit tests; with no app using the mic or camera, the live signals report no hard reason.
+- [ ] Join a FaceTime or Zoom test call. When a break is due, the menu bar shows "Meeting · FaceTime" (or "Meeting · zoom.us") and the break waits.
+- [ ] Start a call during a break. The break ends at once.
+- [ ] A Google Meet call in Safari shows "Meeting · Safari"; in Chrome, "Meeting · Google Chrome".
+- [ ] Dictation via Superwhisper or Talon (if installed) does not defer the break. macOS system dictation is not in the default ignore list yet, so it does defer.
+- [ ] Photo Booth's camera use shows "Camera · FaceTime HD Camera" (or the device's name).
+- [ ] Add the camera's UID to `cameraIgnoreDeviceIDs` in settings.json and relaunch. Photo Booth no longer defers.
