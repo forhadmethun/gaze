@@ -14,6 +14,8 @@ final class BreakPanel: NSPanel {
         hasShadow = false
         backgroundColor = .clear
         isReleasedWhenClosed = false
+        hidesOnDeactivate = false // ⌘Tab to another app must not hide a break (spec §6.8)
+        worksWhenModal = true // Skip and ⎋ keep working while a Settings open/save panel runs modal
         contentView = FirstMouseHostingView(rootView: BreakView(model: model, screen: screen))
         setFrame(screen.frame, display: false)
     }

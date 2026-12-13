@@ -11,6 +11,7 @@ import GazeUI
     p.hasShadow = false
     p.backgroundColor = .clear
     p.hidesOnDeactivate = false
+    p.worksWhenModal = true // toast buttons keep working while a Settings open/save panel runs modal
     p.becomesKeyOnlyIfNeeded = true
     p.isReleasedWhenClosed = false
     p.contentView = content
