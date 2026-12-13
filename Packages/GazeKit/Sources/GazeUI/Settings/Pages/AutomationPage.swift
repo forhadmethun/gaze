@@ -78,8 +78,8 @@ private struct HookRow: View {
                 .font(kind.wrappedValue == .shell ? .body.monospaced() : .body)
         }
         HStack {
-            Button("Test", action: test).frame(minHeight: 28).accessibilityLabel("Test hook: \(summary)")
-            Button("Delete", role: .destructive, action: delete).frame(minHeight: 28).accessibilityLabel("Delete hook: \(summary)")
+            Button("Test", action: test).controlSize(.large).accessibilityLabel("Test hook: \(summary)")
+            Button("Delete", role: .destructive, action: delete).controlSize(.large).accessibilityLabel("Delete hook: \(summary)")
         }
     }
 }

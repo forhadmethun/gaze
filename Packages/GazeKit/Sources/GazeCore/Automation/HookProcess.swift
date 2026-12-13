@@ -30,6 +30,8 @@ public enum HookProcess {
         var fds: [Int32] = [0, 0]
         guard pipe(&fds) == 0 else { throw SpawnError(code: errno) }
         let (readFD, writeFD) = (fds[0], fds[1])
+        // Neither end may leak into this child (CLOEXEC_DEFAULT below) or into a concurrent hook's child.
+        _ = fcntl(readFD, F_SETFD, FD_CLOEXEC); _ = fcntl(writeFD, F_SETFD, FD_CLOEXEC)
         var actions: posix_spawn_file_actions_t? = nil
         posix_spawn_file_actions_init(&actions)
         posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0)
@@ -44,7 +46,7 @@ public enum HookProcess {
         sigfillset(&allSignals); sigemptyset(&noSignals)
         posix_spawnattr_setsigdefault(&attr, &allSignals)
         posix_spawnattr_setsigmask(&attr, &noSignals)
-        posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
+        posix_spawnattr_setflags(&attr, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_CLOEXEC_DEFAULT))
         posix_spawnattr_setpgroup(&attr, 0) // the child leads a new group: pgid == pid
         defer { posix_spawn_file_actions_destroy(&actions); posix_spawnattr_destroy(&attr) }
 
@@ -70,6 +72,9 @@ public enum HookProcess {
 
         let gate = Gate()
         let killer = DispatchWorkItem {
+            // Exited by itself just as the timer fired (zombie, not yet reaped): nothing to kill, not "killed".
+            var info = siginfo_t()
+            if waitid(P_PID, id_t(pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0, info.si_pid != 0 { return }
             guard gate.fire() else { return }
             killpg(pid, SIGTERM)
             Thread.sleep(forTimeInterval: killGrace)
@@ -78,8 +83,9 @@ public enum HookProcess {
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: killer)
         var status: Int32 = 0
         while waitpid(pid, &status, 0) == -1 && errno == EINTR {}
-        let killed = !gate.cancel()
-        if killed { killer.wait() } // let the SIGKILL step finish: descendants that ignored SIGTERM die too
+        let fired = !gate.cancel()
+        if fired { killer.wait() }
+        let killed = fired // let the SIGKILL step finish: descendants that ignored SIGTERM die too
         _ = drain.done.wait(timeout: .now() + drainGrace)
         source.cancel()
         let code: Int32 = (status & 0x7f) == 0 ? (status >> 8) & 0xff : 128 + (status & 0x7f)

@@ -88,3 +88,20 @@ private let info = BreakInfo(kind: .short, total: 20, remaining: 20, skip: .anyt
     let r = try HookProcess.run(executable: "/bin/zsh", arguments: ["-c", "head -c 2000000 /dev/zero | tr '\\0' a"], environment: [:], timeout: 10, killGrace: 1)
     #expect(r.status == 0 && r.output == String(repeating: "a", count: 4096) + "…")
 }
+
+@Test func childInheritsOnlyStdio() throws {
+    func fds() throws -> Set<Int> {
+        let r = try HookProcess.run(executable: "/bin/zsh", arguments: ["-c", "ls /dev/fd"], environment: [:], timeout: 5, killGrace: 1)
+        return Set(r.output.split(separator: "\n").compactMap { Int($0) })
+    }
+    let baseline = try fds() // 0, 1, 2 plus whatever zsh and ls open themselves
+    let extra = fcntl(open("/dev/null", O_RDONLY), F_DUPFD, 50) // inheritable: F_DUPFD clears FD_CLOEXEC
+    defer { close(extra) }
+    #expect(try fds() == baseline)
+    #expect(!baseline.contains(Int(extra)) && baseline.isSuperset(of: [0, 1, 2]) && baseline.max()! < 10)
+}
+
+@Test func normalExitIsNotReportedKilled() throws {
+    let r = try HookProcess.run(executable: "/bin/zsh", arguments: ["-c", "exit 3"], environment: [:], timeout: 5, killGrace: 1)
+    #expect(r.status == 3 && !r.killed)
+}
