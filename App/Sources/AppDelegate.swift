@@ -14,6 +14,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let panels = BreakPanelController(watchdog: watchdog)
         let runner = EffectRunner(panels: panels)
+        let presenting = PresentingSignal()
+        let sp = { [weak self] in self?.engine?.settings.smartPause ?? .default }
+        let poll = { [weak self] in self?.engine?.shouldPollExpensive ?? false }
+        // Fullscreen runs before deep focus, which reads its poll for this tick.
+        let fullscreen = FullscreenSignal(enabled: { sp().fullscreen },
+                                          shouldPoll: { [weak self] in poll() && (sp().fullscreen || self?.engine?.frontmostNeedsFullscreen == true) })
         let engine = Engine(settings: SettingsStore(directory: Paths.support), state: StateStore(directory: Paths.support),
                             hub: SignalHub(signals: [
                                 IdleSignal(), AwayEventSignal(), HoldOffSignal(),
@@ -21,7 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                  ignore: { [weak self] in self?.engine?.settings.smartPause.micIgnoreBundleIDs ?? [] }),
                                 CameraSignal(enabled: { [weak self] in self?.engine?.settings.smartPause.meeting ?? true },
                                              ignoreDevices: { [weak self] in self?.engine?.settings.smartPause.cameraIgnoreDeviceIDs ?? [] }),
-                            ]), runner: runner) // video/fullscreen arrive in Task 14
+                                VideoSignal(enabled: { sp().video }, shouldPoll: poll, ignore: { sp().videoHolderIgnore },
+                                            frontmostOnly: { sp().videoFrontmostOnly }),
+                                fullscreen,
+                                DeepFocusSignal(enabled: { sp().deepFocus }, apps: { sp().deepFocusApps },
+                                                fullscreenBundleID: { [weak fullscreen] in fullscreen?.fullscreenBundleID }),
+                                presenting,
+                            ]), presenting: presenting, runner: runner)
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine
         let statusItem = StatusItemController(engine: engine, openSettings: { [weak self] in self?.showSettings() })

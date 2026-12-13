@@ -72,3 +72,17 @@ Run `make run`, then `open -g "gaze-dev://debug/short?on=1"`. Automated already 
 - [ ] Dictation via Superwhisper or Talon (if installed) does not defer the break. macOS system dictation is not in the default ignore list yet, so it does defer.
 - [ ] Photo Booth's camera use shows "Camera · FaceTime HD Camera" (or the device's name).
 - [ ] Add the camera's UID to `cameraIgnoreDeviceIDs` in settings.json and relaunch. Photo Booth no longer defers.
+
+## Task 14: video, fullscreen, deep focus, presenting (owner)
+
+Run `make run`, then `open -g "gaze-dev://debug/short?on=1"`. Automated already (see task-14 report): assertion parsing, holder ignore/own-pid/frontmost-only, notch and secondary-screen geometry, deep-focus modes; live, `caffeinate -d` did not defer a break and `presenting?on=1` deferred one with "Presenting" until `on=0` plus the 120 s cooldown.
+Note: Smart Pause reasons are only polled within 2 min of a break, while deferred, or near the idle threshold. Use short timers.
+- [ ] YouTube playing in Safari (frontmost): the menu bar shows "Video · Safari" and the break waits. With Safari in the background: no pause (default "frontmost only").
+- [ ] YouTube in Chrome (frontmost) shows "Video · Google Chrome".
+- [ ] Amphetamine or KeepingYouAwake on: no pause.
+- [ ] A fullscreen game: "Gaming · <game>". A fullscreen app (Safari, Keynote) on the notched built-in display: "Fullscreen · <app>". Same on an external display.
+- [ ] A zoomed (not fullscreen) window does not count, unless the Dock is hidden and it fills the screen (accepted).
+- [ ] Add `{"bundleID":"com.apple.dt.Xcode","mode":"foreground"}` to `smartPause.deepFocusApps` in settings.json and relaunch. With Xcode frontmost: "Focus · Xcode". Switch away: the break comes after the cooldown.
+- [ ] Mode `foregroundFullscreen`: only fullscreen Xcode defers. Mode `open`: any running Xcode defers.
+- [ ] Right-click menu: "I'm presenting" shows a checkmark when on; the menu bar shows "Presenting" at the due time. Relaunching clears it.
+- [ ] With video playing 31 min past due, the warning appears anyway (soft cap).

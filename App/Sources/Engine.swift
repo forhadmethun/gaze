@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import GazeCore
 import GazeSignals
 import os
@@ -15,6 +15,9 @@ import os
     private var uncleanExits: [Date]
     private var lastSave: TimeInterval = 0
     private var napGuard: NSObjectProtocol?
+    let presenting: PresentingSignal
+    /// Spec §10: the window list and IOPM assertions are polled only while this holds. Set each tick before the snapshot.
+    private(set) var shouldPollExpensive = false
 
     #if DEBUG
     /// Debug menu: work 30 s, break 10 s, toast 10 s ahead, kept in memory only. Never compiled into Release.
@@ -38,7 +41,7 @@ import os
     /// Monotonic seconds from a fixed reference. ContinuousClock keeps counting through sleep, which away accounting needs.
     nonisolated static func mono() -> TimeInterval { MonoClock.now() }
 
-    init(settings settingsStore: SettingsStore, state stateStore: StateStore, hub: SignalHub, runner: EffectRunner) {
+    init(settings settingsStore: SettingsStore, state stateStore: StateStore, hub: SignalHub, presenting: PresentingSignal, runner: EffectRunner) {
         let settings = settingsStore.load()
         let now = TickInput(mono: Self.mono(), wall: Date())
         let stored = stateStore.load()
@@ -51,6 +54,7 @@ import os
         self.settings = settings
         self.stateStore = stateStore
         self.hub = hub
+        self.presenting = presenting
         self.runner = runner
         uncleanExits = exits
         scheduler = Scheduler(settings: settings, calendar: .current, now: now, launch: decision)
@@ -82,6 +86,7 @@ import os
     }
 
     private func tick() {
+        shouldPollExpensive = computeShouldPoll()
         let fx = scheduler.tick(input(activity: hub.snapshot()))
         if Self.mono() - lastSave >= 30 { save(cleanExit: false) }
         run(fx)
@@ -91,6 +96,21 @@ import os
         if fx.contains(.persist) { save(cleanExit: false) }
         updateNapGuard()
         runner.run(fx)
+    }
+
+    private func computeShouldPoll() -> Bool {
+        switch scheduler.state {
+        case .deferred: return true
+        case .working, .warning, .countdown, .holdingOff: if scheduler.secondsUntilDue <= 120 { return true }
+        default: break
+        }
+        return IdleSignal.seconds() >= settings.idleThreshold - 10 || frontmostNeedsFullscreen
+    }
+
+    /// A deep-focus app in "foreground + fullscreen" mode is frontmost (spec §10 (d)).
+    var frontmostNeedsFullscreen: Bool {
+        guard settings.smartPause.deepFocus, let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier else { return false }
+        return settings.smartPause.deepFocusApps.contains { $0.bundleID == id && $0.mode == .foregroundFullscreen }
     }
 
     /// App Nap drifts timers by minutes, so hold an activity whenever a break can come (spec §10).

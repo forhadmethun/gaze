@@ -18,9 +18,7 @@ import os
             if let m = number("minutes") { engine.send(.pause(.minutes(Int(min(max(m, 1), 1440))))) } else { engine.send(.pause(.indefinitely)) }
         case ("resume", _): engine.send(.resume)
         case ("status", _): log.info("status \(String(describing: engine.scheduler.state), privacy: .public)")
-        case ("presenting", _):
-            // shortcut: no-op until Task 14 adds PresentingSignal.
-            log.info("presenting on=\(query.first { $0.name == "on" }?.value ?? "nil", privacy: .public) (not wired yet)")
+        case ("presenting", _): engine.presenting.isOn = query.first { $0.name == "on" }?.value != "0" // no value means on
         #if DEBUG
         case ("debug", "/break"): engine.send(.customBreak(number("seconds") ?? 10, .demo)) // demo range 5…60 s
         case ("debug", "/hang"): hang(seconds: number("seconds") ?? 10)

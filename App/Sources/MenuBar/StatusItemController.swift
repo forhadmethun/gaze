@@ -93,10 +93,15 @@ import GazeCore
         menu.addItem(ClosureMenuItem("Snooze", submenu: snooze))
         menu.addItem(ClosureMenuItem("Skip") { [engine] in engine.send(.skip) })
         menu.addItem(ClosureMenuItem("Pause", submenu: Self.pauseMenu(engine)))
-        let presenting = ClosureMenuItem("I'm presenting", action: nil) // shortcut: disabled until Task 14 adds PresentingSignal
-        presenting.isEnabled = false
-        menu.addItem(presenting)
+        menu.addItem(Self.presentingItem(engine))
         return menu
+    }
+
+    /// Checkmarked while on; the scheduler sees it on the next tick.
+    static func presentingItem(_ engine: Engine) -> NSMenuItem {
+        let item = ClosureMenuItem("I'm presenting") { engine.presenting.isOn.toggle() }
+        item.state = engine.presenting.isOn ? .on : .off
+        return item
     }
 
     static func pauseMenu(_ engine: Engine) -> NSMenu {
