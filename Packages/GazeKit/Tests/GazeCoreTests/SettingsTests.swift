@@ -116,8 +116,15 @@ import Testing
     s.content = ContentSettings(myMessages: ["m"], useQuotes: false, useIdeas: false, mode: .sequential, toastLines: ["t"])
     s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]; s.content.longMode = .sequential
     s.sounds.headsUp = .none; s.sounds.breakStart = .file(URL(filePath: "/tmp/a.wav")); s.sounds.breakEnd = .system("Ping"); s.sounds.volume = 0.2
+    s.smartPause.calendar = true; s.smartPause.hideCalendarTitles = true; s.smartPause.sharing = true; s.smartPause.sharingApps = ["x.y"]
+    s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false
+    s.reminders.custom = [Reminder(title: "Water", symbol: "drop", size: .large, interval: 900, sound: .file(URL(filePath: "/tmp/w.wav")), stayUntilTicked: true)]
+    s.plannedBreaks = [PlannedBreak(name: "Walk", symbol: "figure.walk", start: DateComponents(hour: 15, minute: 5), duration: 600, days: [1, 7], enabled: false)]
+    s.stats.enabled = false; s.stats.appUsage = false; s.stats.websiteBrowsers = ["com.apple.Safari"]; s.stats.retentionDays = 90
+    s.automation.hooks = [Hook(trigger: .breakSnooze, action: .appleScript("beep"), enabled: false), Hook(action: .shortcut("S")), Hook(action: .shell("echo"))]
+    s.automation.hotKeys = [.snooze: KeyChord(keyCode: 1, modifiers: 0x900)]
     // Every stored property above differs from the default.
-    for (x, y) in [(Mirror(reflecting: s), Mirror(reflecting: GazeSettings())), (Mirror(reflecting: s.content), Mirror(reflecting: ContentSettings())), (Mirror(reflecting: s.sounds), Mirror(reflecting: SoundSettings()))] {
+    for (x, y) in [(Mirror(reflecting: s), Mirror(reflecting: GazeSettings())), (Mirror(reflecting: s.smartPause), Mirror(reflecting: SmartPauseSettings())), (Mirror(reflecting: s.stats), Mirror(reflecting: StatsSettings())), (Mirror(reflecting: s.content), Mirror(reflecting: ContentSettings())), (Mirror(reflecting: s.sounds), Mirror(reflecting: SoundSettings()))] {
         for (a, b) in zip(x.children, y.children) {
             #expect(String(describing: a.value) != String(describing: b.value), "\(a.label ?? "?") is still the default")
         }
@@ -193,4 +200,69 @@ import Testing
     s.applyPreset(.eyeCare)
     #expect(s.workInterval == 900 && s.shortBreak == 15 && s.longBreak == 180 && s.longEvery == 4 && s.preset == .eyeCare)
     #expect(s.onboardingDone && s.maxSnoozes == 7)
+}
+
+@Test func v1FileLoadsWithV2Defaults() throws {
+    let s = try JSONDecoder().decode(GazeSettings.self, from: Data(#"{"workInterval":1500}"#.utf8))
+    #expect(s.reminders.custom.isEmpty); #expect(!s.reminders.posture.enabled); #expect(!s.reminders.blink.enabled)
+    #expect(s.plannedBreaks.isEmpty); #expect(s.stats.retentionDays == 365); #expect(s.automation.hooks.isEmpty)
+    #expect(!s.smartPause.calendar && !s.smartPause.sharing && s.smartPause.sharingApps == SmartPauseSettings.defaultSharingApps)
+    #expect(s.reminders.posture.id == UUID(uuidString: "00000000-0000-0000-0000-00000000B001")!)
+    #expect(GazeSettings() == GazeSettings())
+}
+
+@Test func hotKeysEncodeAsObjectKeyedByAction() throws {
+    var s = GazeSettings()
+    s.automation.hotKeys = [.pauseResume: KeyChord(keyCode: 5, modifiers: 0x100)]
+    let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]
+    let keys = (json["automation"] as! [String: Any])["hotKeys"] as? [String: Any]
+    #expect(keys?.keys.sorted() == ["pauseResume"])
+}
+
+@Test func validatedCapsCustomRemindersAtFive() {
+    var s = GazeSettings()
+    s.reminders.custom = (0..<9).map { Reminder(title: "r\($0)", symbol: "bell") }
+    #expect(s.validated().reminders.custom.map(\.title) == ["r0", "r1", "r2", "r3", "r4"])
+}
+
+@Test func validatedClampsReminderInterval() {
+    var s = GazeSettings()
+    s.reminders.posture.interval = 5; s.reminders.blink.interval = 99999
+    s.reminders.custom = [Reminder(title: "a", symbol: "b", interval: 5)]
+    let v = s.validated().reminders
+    #expect(v.posture.interval == 60 && v.blink.interval == 14400 && v.custom[0].interval == 60)
+}
+
+@Test func validatedClampsPlannedDuration() {
+    var s = GazeSettings()
+    s.plannedBreaks = [PlannedBreak(duration: 0, days: [0, 1, 8]), PlannedBreak(start: DateComponents(hour: 3), duration: 9000, days: [2])]
+    let v = s.validated().plannedBreaks
+    #expect(v[0].duration == 60 && v[0].days == [1] && v[1].duration == 7200)
+}
+
+@Test func validatedDisablesLaterOverlappingPlannedBreak() {
+    func pb(_ day: Int, _ h: Int, _ m: Int, _ min: Double) -> PlannedBreak {
+        PlannedBreak(start: DateComponents(hour: h, minute: m), duration: min * 60, days: [day])
+    }
+    var s = GazeSettings()
+    s.plannedBreaks = [pb(2, 12, 0, 30), pb(2, 12, 15, 30), pb(7, 23, 50, 20), pb(1, 0, 5, 10), pb(2, 12, 30, 10)]
+    let v = s.validated().plannedBreaks
+    #expect(v[0].enabled && !v[1].enabled && v[2].enabled && !v[3].enabled)
+    #expect(v[4].enabled) // touches A's end only; B is disabled so it doesn't count
+}
+
+@Test func crossesMidnightFlag() {
+    #expect(PlannedBreak(start: DateComponents(hour: 23, minute: 30), duration: 2700).crossesMidnight)
+    #expect(!PlannedBreak(start: DateComponents(hour: 22, minute: 0), duration: 3600).crossesMidnight)
+}
+
+@Test func retentionClamped() {
+    var s = GazeSettings()
+    s.stats.retentionDays = 5; #expect(s.validated().stats.retentionDays == 30)
+    s.stats.retentionDays = 99999; #expect(s.validated().stats.retentionDays == 3650)
+}
+
+@Test func plannedReasonDoesNotMuteSounds() {
+    #expect(!SoundPolicy.isMuted(state: .deferred([.planned(name: "Lunch")]), activity: Activity(), presenting: false))
+    #expect(SoundPolicy.isMuted(state: .deferred([.planned(name: "Lunch"), .presenting]), activity: Activity(), presenting: false))
 }

@@ -57,6 +57,13 @@ struct MenuBarFormatterTests {
         #expect(title(.deferred([.presenting])) == "Presenting")
     }
 
+    @Test func newReasonLabels() {
+        #expect(title(.deferred([.calendar(title: nil)])) == "Calendar")
+        #expect(title(.deferred([.calendar(title: "Standup")])) == "Calendar · Standup")
+        #expect(title(.deferred([.sharing(app: "OBS")])) == "Sharing · OBS")
+        #expect(title(.deferred([.planned(name: "Lunch")])) == "Planned · Lunch")
+    }
+
     @Test func progressIsElapsedFraction() {
         #expect(MenuBarFormatter.progress(secondsUntilDue: 1200, interval: 1200) == 0)
         #expect(MenuBarFormatter.progress(secondsUntilDue: 300, interval: 1200) == 0.75)
