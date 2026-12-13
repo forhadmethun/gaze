@@ -100,6 +100,9 @@ public enum SoundPolicy {
         return false
     }
 
+    /// Read once: the settings page asks on every redraw.
+    public static let cachedSystemSoundNames = systemSoundNames()
+
     /// Names in `/System/Library/Sounds` without extension, sorted; the defaults if the folder can't be read.
     public static func systemSoundNames(directory: URL = URL(filePath: "/System/Library/Sounds")) -> [String] {
         let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [])

@@ -10,7 +10,7 @@ import os
 
     func play(_ event: SoundEvent, settings: SoundSettings, muted: Bool) {
         playing.removeValue(forKey: event)?.stop() // cut the previous one for this event
-        guard !muted, let sound = make(settings.choice(for: event), volume: settings.volume) else { return }
+        guard !muted, let sound = make(settings.choice(for: event), volume: settings.volume, label: String(describing: event)) else { return }
         playing[event] = sound
         if !sound.play() { log.error("sound did not play for \(String(describing: event), privacy: .public)") }
     }
@@ -18,18 +18,18 @@ import os
     /// The ▶︎ button: plays even when muted.
     func preview(_ choice: SoundChoice, volume: Double) {
         previewing?.stop()
-        previewing = make(choice, volume: volume)
+        previewing = make(choice, volume: volume, label: "preview")
         _ = previewing?.play()
     }
 
-    private func make(_ choice: SoundChoice, volume: Double) -> NSSound? {
+    private func make(_ choice: SoundChoice, volume: Double, label: String) -> NSSound? {
         let sound: NSSound?
         switch choice {
         case .none: return nil
-        case .system(let name): sound = NSSound(named: NSSound.Name(name))
+        case .system(let name): sound = (NSSound(named: NSSound.Name(name))?.copy() as? NSSound) // a copy: the named instance is shared
         case .file(let url): sound = NSSound(contentsOf: url, byReference: true)
         }
-        guard let sound else { log.error("sound unavailable: \(String(describing: choice), privacy: .public)"); return nil }
+        guard let sound else { log.error("sound unavailable for \(label, privacy: .public): \(String(describing: choice), privacy: .private)"); return nil }
         sound.volume = Float(min(max(volume, 0), 1))
         sound.delegate = self
         return sound

@@ -75,6 +75,7 @@ struct GeneralPage: View {
         let tag = Binding<String>(get: {
             switch choice.wrappedValue { case .none: ""; case .system(let n): n; case .file: Self.customTag }
         }, set: {
+            if $0 == Self.customTag { return } // "Custom file" is shown, never stored as a system name
             choice.wrappedValue = $0.isEmpty ? .none : .system($0)
         })
         var names = model.actions.systemSounds()
