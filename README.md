@@ -47,6 +47,30 @@ make release
 
 The Debug app is separate from the installed one: bundle id `dev.gaze.Gaze.debug`, data in `~/Library/Application Support/dev.gaze.Gaze.debug/`, URL scheme `gaze-dev://`. It has a Debug menu with short timers.
 
+## Features added in v2
+
+- **Reminders:** blink and posture nudges plus up to 5 custom ones, each with its own interval, size, sound and "stay until ticked". They tick only while you are present and wait during breaks and calls. Off by default.
+- **Planned breaks:** fixed-time breaks (lunch, a walk) on chosen weekdays. A regular break due just before one waits for it. If the start passes while you are on a call or away, Gaze shows one prompt: Start now, Snooze 5, or Skip today. Planned breaks are always skippable and never count against adherence.
+- **Stats and Screen Score:** local-only daily stats: screen time, apps, breaks taken and skipped, sessions, and a Screen Score (hidden until 30 min of work today). Data lives under the support folder in `stats/`.
+- **Website stats:** optional, per browser (Safari, Chrome and other Chromium browsers; not Firefox). Stores domains only, never URLs, paths or titles.
+- **Hooks:** run a shell command, AppleScript or Shortcut on break start, end, skip or snooze. Event data arrives as `GAZE_EVENT`, `GAZE_BREAK_KIND`, `GAZE_BREAK_SECONDS` and `GAZE_OUTCOME` env vars. Each run is killed after 30 s; at most 4 run at once.
+- **Shortcuts and Focus Filter:** 8 App Intents (Take a Break, Snooze, Skip Next, Pause, Resume, Start, Stop, Get Status). The Focus Filter can pause or stop Gaze while a Focus is on.
+- **Global hot keys:** Start break, Snooze, Pause/resume, Start/stop. None are set by default; a chord needs ⌘ or ⌃. The emergency chord is never overridden.
+- **Command line:** Settings, Automation, "Install command-line tool" writes `gaze` (Debug: `gaze-dev`) to `~/.local/bin`, or to `/opt/homebrew/bin` if you pick it. If your shell can't find it, add `export PATH="$HOME/.local/bin:$PATH"` to `~/.zshrc`. Commands: `gaze status | break [seconds] | pause [minutes] | resume | presenting on|off | emergency`.
+- **Smart Pause, calendar:** a timed event with guests or a video-call link holds breaks. "Hide event titles" shows just "Calendar". Off by default.
+- **Smart Pause, screen sharing:** best-effort. Holds breaks while a listed recorder (OBS, Loom, CleanShot X, QuickTime) keeps the display awake, or the macOS screenshot tool runs. Off by default; it can misfire after a screenshot or while QuickTime plays a movie.
+
+### Permissions
+
+Gaze asks only when you turn the feature on. A denied permission shows a "Needs permission" row with an Open Settings button.
+
+| Feature | Permission |
+|---|---|
+| Website stats | Automation (control the chosen browser) |
+| Calendar Smart Pause | Calendars (full access) |
+| Hooks using AppleScript or Shortcuts | Whatever the script or Shortcut itself touches |
+| Hot keys, CLI, reminders, stats, screen-share heuristic | None |
+
 ## URL commands
 
 `gaze://break` · `gaze://break?seconds=120` · `gaze://pause?minutes=30` · `gaze://resume` · `gaze://status` · `gaze://presenting?on=1` · `gaze://settings` · `gaze://emergency`
