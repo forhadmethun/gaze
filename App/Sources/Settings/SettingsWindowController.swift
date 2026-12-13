@@ -39,6 +39,7 @@ import UniformTypeIdentifiers
         self.window = window
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless() // macOS may refuse the activation (cooperative activation); still bring the window above other apps
     }
 
     /// Saves an edit still inside the debounce (window closing, app quitting, and before any outside settings writer reads).

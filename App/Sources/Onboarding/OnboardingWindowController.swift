@@ -44,6 +44,7 @@ import SwiftUI
         log.info("onboarding window shown")
         NSApp.activate()
         window?.makeKeyAndOrderFront(nil)
+        window?.orderFrontRegardless() // macOS may refuse the activation (cooperative activation); still bring the window above other apps
     }
 
     func windowWillClose(_ notification: Notification) {
