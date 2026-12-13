@@ -5,7 +5,7 @@ Under the `LOCKSCREEN_WIDGET` compile flag only. While the Mac is locked and a b
 ("Break m:ss") shows on the main screen's lock screen, under the clock (`underClock`, default) or `abovePicture`. If the
 break ends while locked it reads "Break finished" until unlock. It is removed on unlock. The work timer is frozen while
 locked, so the pill never shows a work countdown. It is enabled by `"lockScreenWidget": true` in `settings.json`
-(no Settings row: GazeUI has no access to the app's compile flags); placement is `"lockScreenWidgetPlacement"`.
+(no Settings row: GazeUI has no access to the app's compile flags); placement is `"lockScreenWidgetPlacement"` (read only when the pill is created, so a change applies from the next lock).
 
 Independent of the flag, every build shows the toast "Break finished while you were away" for 6 s after unlock when a
 break was taken in full while the screen was locked (`LockNote`, public `com.apple.screenIsLocked/Unlocked` events).

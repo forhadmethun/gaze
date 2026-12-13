@@ -61,6 +61,8 @@ import os
     /// The "finished while you were away" note: shown at the toast spot until it times out.
     func showNote(_ text: String, for seconds: TimeInterval) {
         note = (text, Date().addingTimeInterval(seconds))
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         updateWarningUI()
     }
 

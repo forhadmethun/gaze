@@ -54,7 +54,7 @@ import SwiftUI
 
     func hide() {
         guard let panel else { return }
-        if let sky, let space { // hide before destroy; the window itself is closed last
+        if let sky, let space, space.id != 0 { // hide before destroy; the window itself is closed last
             let list = [NSNumber(value: space.id)] as CFArray
             sky.hideSpaces(space.connection, list)
             sky.spaceDestroy(space.connection, space.id)
@@ -83,6 +83,12 @@ import SwiftUI
         p.orderFrontRegardless()
         let cid = sky.mainConnection()
         let id = sky.spaceCreate(cid, 1, 0)
+        guard id != 0 else {
+            Self.log.error("SLSSpaceCreate returned 0: lock-screen widget disabled")
+            p.orderOut(nil)
+            unavailable = true
+            return
+        }
         sky.setLevel(cid, id, 400)
         sky.showSpaces(cid, [NSNumber(value: id)] as CFArray)
         sky.addWindows(cid, id, [NSNumber(value: p.windowNumber)] as CFArray, 7)

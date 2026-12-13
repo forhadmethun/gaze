@@ -35,6 +35,7 @@ import Testing
         #expect(ToastMode.derive(state: .warning(secondsLeft: 30), fullShowing: true, autoHidden: false, overtime: nil, note: note) == .full)
         #expect(ToastMode.derive(state: .deferred([.fullscreen(app: "Safari")]), fullShowing: false, autoHidden: false, overtime: 10, note: note)
                 == .overtime(minutes: 10))
+        #expect(ToastMode.derive(state: .deferred([.meeting(app: "Zoom")]), fullShowing: false, autoHidden: false, overtime: nil, note: note) == .hidden)
     }
 
     @Test func modeFollowsSchedulerState() {

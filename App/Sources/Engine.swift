@@ -30,8 +30,6 @@ import os
     private var timer: DispatchSourceTimer?
     /// "Finished while you were away": fed by lock events and `.endBreak` effects (separate from the scheduler's away rules).
     private var lockNote = LockNote()
-    private var screenLocked = false
-    private var breakEndedWhileLocked = false
     #if LOCKSCREEN_WIDGET
     private let lockWidget = LockScreenWidget()
     #endif
@@ -178,6 +176,9 @@ import os
     /// Clean quit: stop ticking and store the snapshot with `cleanExit = true`.
     func shutDown() {
         timer?.cancel()
+        #if LOCKSCREEN_WIDGET
+        lockWidget.hide()
+        #endif
         hub.stopAll()
         recorder.flush()
         save(cleanExit: true)
@@ -187,18 +188,18 @@ import os
         shouldPollExpensive = computeShouldPoll()
         let activity = hub.snapshot()
         lastActivity = activity
-        for e in activity.events where e.kind == .lock { screenLocked = true; breakEndedWhileLocked = false; lockNote.screenLocked() }
+        for e in activity.events where e.kind == .lock { lockNote.screenLocked() }
         let fx = scheduler.tick(input(activity: activity))
         if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
-        for e in activity.events where e.kind == .unlock { screenUnlocked() }
+        // The last lock/unlock event wins: an unlock then lock in one tick leaves the Mac locked.
+        if activity.events.last(where: { $0.kind == .lock || $0.kind == .unlock })?.kind == .unlock { screenUnlocked() }
         updateLockWidget()
         tickStats()
         tickReminders(activity) // after the effects: a break that just ended has already hidden its panel
     }
 
     private func screenUnlocked() {
-        screenLocked = false
         if let text = lockNote.screenUnlocked() { runner.showNote(text, for: 6) }
     }
 
@@ -206,9 +207,9 @@ import os
     private func updateLockWidget() {
         #if LOCKSCREEN_WIDGET
         var text: String?
-        if screenLocked, settings.lockScreenWidget {
+        if lockNote.isLocked, settings.lockScreenWidget {
             if case .onBreak(let info) = scheduler.state { text = String(format: "Break %d:%02d", Int(info.remaining) / 60, Int(info.remaining) % 60) }
-            else if breakEndedWhileLocked { text = "Break finished" }
+            else if lockNote.finishedWhileLocked { text = "Break finished" }
         }
         lockWidget.update(text: text, placement: settings.lockScreenWidgetPlacement)
         #endif
@@ -268,7 +269,6 @@ import os
         if fx.contains(where: { if case .endBreak = $0 { true } else { false } }) { reminderClock.breakEnded() }
         for case .endBreak(let outcome) in fx {
             lockNote.breakEnded(outcome)
-            if screenLocked { breakEndedWhileLocked = true }
         }
         if fx.contains(.persist) { save(cleanExit: false) }
         updateNapGuard()

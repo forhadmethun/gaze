@@ -37,3 +37,13 @@ struct LockNoteTests {
         #expect(n.screenUnlocked() == nil)
     }
 }
+
+struct LockNoteStateTests {
+    @Test func finishedWhileLockedIsTakenOnly() {
+        var n = LockNote()
+        n.screenLocked(); n.breakEnded(.skipped)
+        #expect(n.isLocked && !n.finishedWhileLocked)
+        n.breakEnded(.taken)
+        #expect(n.finishedWhileLocked)
+    }
+}

@@ -3,6 +3,9 @@
 public struct LockNote: Sendable {
     public static let text = "Break finished while you were away"
     private var locked = false, finished = false
+    public var isLocked: Bool { locked }
+    /// A break was taken in full while locked: the same rule as the note.
+    public var finishedWhileLocked: Bool { locked && finished }
 
     public init() {}
 

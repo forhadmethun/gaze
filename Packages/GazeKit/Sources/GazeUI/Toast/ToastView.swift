@@ -18,7 +18,9 @@ public enum ToastMode: Equatable, Sendable {
         switch state {
         case .warning(let n), .countdown(let n): left = n
         // The overtime pill: only while deferred, never with a hard reason (no pill during a call or a share).
-        case .deferred(let reasons) where !reasons.contains(where: \.isHard): return overtime.map { .overtime(minutes: $0) } ?? note.map { .note($0) } ?? .hidden
+        case .deferred(let reasons):
+            if reasons.contains(where: \.isHard) { return .hidden }
+            return overtime.map { .overtime(minutes: $0) } ?? note.map { .note($0) } ?? .hidden
         default: return note.map { .note($0) } ?? .hidden // lowest priority: the "finished while you were away" note
         }
         if fullShowing { return .full }
