@@ -54,6 +54,11 @@ private struct HookRow: View {
         }
     }
 
+    private var summary: String {
+        let t = switch hook.trigger { case .breakStart: "Break start"; case .breakEnd: "Break end"; case .breakSkip: "Break skip"; case .breakSnooze: "Break snooze" }
+        return "\(t), \(kind.wrappedValue.rawValue)"
+    }
+
     var body: some View {
         Toggle("Enabled", isOn: $hook.enabled)
         Picker("When", selection: $hook.trigger) {
@@ -73,8 +78,8 @@ private struct HookRow: View {
                 .font(kind.wrappedValue == .shell ? .body.monospaced() : .body)
         }
         HStack {
-            Button("Test", action: test)
-            Button("Delete", role: .destructive, action: delete)
+            Button("Test", action: test).frame(minHeight: 28).accessibilityLabel("Test hook: \(summary)")
+            Button("Delete", role: .destructive, action: delete).frame(minHeight: 28).accessibilityLabel("Delete hook: \(summary)")
         }
     }
 }

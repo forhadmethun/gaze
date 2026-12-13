@@ -67,3 +67,24 @@ private let info = BreakInfo(kind: .short, total: 20, remaining: 20, skip: .anyt
     #expect(HookLimits.truncate(big) == String(repeating: "a", count: 4096) + "…")
     #expect(HookLimits.truncate(Data("hi".utf8)) == "hi")
 }
+
+@Test func timeoutKillsTheWholeProcessGroup() throws {
+    let start = Date()
+    let r = try HookProcess.run(executable: "/bin/zsh", arguments: ["-c", "trap '' TERM; sleep 100 & wait"], environment: [:],
+                                timeout: 1, killGrace: 2)
+    #expect(Date().timeIntervalSince(start) < 4.5)
+    #expect(r.killed)
+    var gone = false
+    for _ in 0..<20 where !gone { if killpg(r.pid, 0) == -1 && errno == ESRCH { gone = true } else { Thread.sleep(forTimeInterval: 0.1) } }
+    #expect(gone)
+}
+
+@Test func runCapturesOutputAndEnvironment() throws {
+    let r = try HookProcess.run(executable: "/bin/zsh", arguments: ["-c", "echo $FOO; echo err >&2"], environment: ["FOO": "bar"], timeout: 5, killGrace: 1)
+    #expect(r.status == 0 && !r.killed && r.output.contains("bar") && r.output.contains("err"))
+}
+
+@Test func bigOutputIsDrainedAndTruncated() throws {
+    let r = try HookProcess.run(executable: "/bin/zsh", arguments: ["-c", "head -c 2000000 /dev/zero | tr '\\0' a"], environment: [:], timeout: 10, killGrace: 1)
+    #expect(r.status == 0 && r.output == String(repeating: "a", count: 4096) + "…")
+}
