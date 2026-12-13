@@ -27,17 +27,20 @@ import GazeCore
 
     private static func coversScreen(pid: pid_t) -> Bool {
         guard let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]],
-              let primaryHeight = NSScreen.screens.first?.frame.height else { return false }
-        return list.contains { w in
-            guard (w[kCGWindowOwnerPID as String] as? pid_t) == pid, (w[kCGWindowLayer as String] as? Int) == 0,
-                  let dict = w[kCGWindowBounds as String] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation: dict) else { return false }
-            // The window's screen: the one containing its centre (converted to AppKit space).
-            let centre = CGPoint(x: bounds.midX, y: primaryHeight - bounds.midY)
-            guard let screen = NSScreen.screens.first(where: { $0.frame.contains(centre) }) else { return false }
-            return WindowGeometry.coversScreen(windowCG: bounds, screenFrame: screen.frame, safeAreaTop: screen.safeAreaInsets.top,
-                                               primaryScreenHeight: primaryHeight)
-        }
+              let primaryHeight = NSScreen.screens.first?.frame.height,
+              let bounds = frontWindowBounds(list, pid: pid) else { return false }
+        // The window's screen: the one containing its centre (converted to AppKit space).
+        let centre = CGPoint(x: bounds.midX, y: primaryHeight - bounds.midY)
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(centre) }) else { return false }
+        return WindowGeometry.coversScreen(windowCG: bounds, screenFrame: screen.frame, safeAreaTop: screen.safeAreaInsets.top,
+                                           primaryScreenHeight: primaryHeight)
+    }
+
+    /// The frontmost layer-0 window of `pid`: the window list is ordered front to back, so a hidden-behind window never counts.
+    nonisolated static func frontWindowBounds(_ list: [[String: Any]], pid: pid_t) -> CGRect? {
+        guard let w = list.first(where: { ($0[kCGWindowOwnerPID as String] as? pid_t) == pid && ($0[kCGWindowLayer as String] as? Int) == 0 }),
+              let dict = w[kCGWindowBounds as String] as? NSDictionary else { return nil }
+        return CGRect(dictionaryRepresentation: dict)
     }
 
     private static func isGame(_ url: URL?) -> Bool {

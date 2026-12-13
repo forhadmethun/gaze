@@ -33,7 +33,7 @@ struct PowerAssertionsTests {
                  ["AssertType": "PreventUserIdleDisplaySleep", "Process Name": "Safari"]],
             30: [["AssertType": "NoDisplaySleepAssertion", "Process Name": "VLC"]],
         ]
-        let holders = PowerAssertions.displayHolders(fixture).sorted { $0.pid < $1.pid }
+        let holders = PowerAssertions.displayHolders(fixture)
         #expect(holders == [.init(pid: 20, processName: "Safari"), .init(pid: 30, processName: "VLC")])
     }
 
@@ -42,5 +42,15 @@ struct PowerAssertionsTests {
             40: [["AssertType": "PreventUserIdleDisplaySleep", "Process Name": "coreaudiod", "AssertionOnBehalfOfPID": 41]],
         ]
         #expect(PowerAssertions.displayHolders(fixture) == [.init(pid: 41, processName: "coreaudiod")])
+    }
+
+    @Test func holderOrderIsStableByPID() {
+        let fixture: [pid_t: [[String: Any]]] = Dictionary(uniqueKeysWithValues: (1...20).reversed().map {
+            (pid_t($0), [["AssertType": "PreventUserIdleDisplaySleep", "Process Name": "p\($0)"]])
+        })
+        let holders = PowerAssertions.displayHolders(fixture)
+        #expect(holders.map(\.pid) == Array(1...20).map(pid_t.init))
+        #expect(PowerAssertions.videoApp(holders: holders, ignore: [], ownPID: 0, frontmostPID: nil, frontmostOnly: false,
+                                         resolve: { ($0.processName, nil, $0.pid) }) == "p1")
     }
 }

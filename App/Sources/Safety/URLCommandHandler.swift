@@ -18,7 +18,12 @@ import os
             if let m = number("minutes") { engine.send(.pause(.minutes(Int(min(max(m, 1), 1440))))) } else { engine.send(.pause(.indefinitely)) }
         case ("resume", _): engine.send(.resume)
         case ("status", _): log.info("status \(String(describing: engine.scheduler.state), privacy: .public)")
-        case ("presenting", _): engine.presenting.isOn = query.first { $0.name == "on" }?.value != "0" // no value means on
+        case ("presenting", _):
+            switch query.first(where: { $0.name == "on" })?.value?.lowercased() {
+            case "1", "true", "yes": engine.presenting.isOn = true
+            case "0", "false", "no": engine.presenting.isOn = false
+            default: log.error("presenting needs on=1|0: \(url.absoluteString, privacy: .public)")
+            }
         #if DEBUG
         case ("debug", "/break"): engine.send(.customBreak(number("seconds") ?? 10, .demo)) // demo range 5…60 s
         case ("debug", "/hang"): hang(seconds: number("seconds") ?? 10)

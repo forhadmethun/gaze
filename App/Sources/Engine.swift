@@ -101,7 +101,7 @@ import os
     private func computeShouldPoll() -> Bool {
         switch scheduler.state {
         case .deferred: return true
-        case .working, .warning, .countdown, .holdingOff: if scheduler.secondsUntilDue <= 120 { return true }
+        case .working, .warning, .countdown, .holdingOff: if scheduler.secondsUntilDue <= max(120, warnLead) { return true }
         default: break
         }
         return IdleSignal.seconds() >= settings.idleThreshold - 10 || frontmostNeedsFullscreen
