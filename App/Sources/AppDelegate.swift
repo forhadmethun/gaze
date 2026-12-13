@@ -17,8 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let engine = Engine(settings: SettingsStore(directory: Paths.support), state: StateStore(directory: Paths.support),
                             hub: SignalHub(signals: [
                                 IdleSignal(), AwayEventSignal(), HoldOffSignal(),
-                                MicrophoneSignal(ignore: { [weak self] in self?.engine?.settings.smartPause.micIgnoreBundleIDs ?? [] }),
-                                CameraSignal(ignoreDevices: { [weak self] in self?.engine?.settings.smartPause.cameraIgnoreDeviceIDs ?? [] }),
+                                MicrophoneSignal(enabled: { [weak self] in self?.engine?.settings.smartPause.meeting ?? true },
+                                                 ignore: { [weak self] in self?.engine?.settings.smartPause.micIgnoreBundleIDs ?? [] }),
+                                CameraSignal(enabled: { [weak self] in self?.engine?.settings.smartPause.meeting ?? true },
+                                             ignoreDevices: { [weak self] in self?.engine?.settings.smartPause.cameraIgnoreDeviceIDs ?? [] }),
                             ]), runner: runner) // video/fullscreen arrive in Task 14
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine

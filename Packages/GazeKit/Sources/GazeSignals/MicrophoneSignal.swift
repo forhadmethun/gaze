@@ -1,5 +1,6 @@
 import CoreAudio
 import Darwin
+import Foundation
 import GazeCore
 
 /// Meeting (hard reason): which apps are recording from the microphone, via CoreAudio process objects (macOS 14+).
@@ -9,12 +10,17 @@ import GazeCore
     struct User: Equatable { let ids: [String]; let name: String }
     private struct Key: Hashable { let object: AudioObjectID; let selector: AudioObjectPropertySelector }
 
+    private let enabled: () -> Bool
     private let ignore: () -> [String]
     private var users: [User] = []
-    private var listeners: [Key: AudioObjectPropertyListenerBlock] = [:]
+    private var listeners: Set<Key> = []
     private var started = false
+    var listenerCount: Int { listeners.count }
 
-    public init(ignore: @escaping () -> [String]) { self.ignore = ignore }
+    public init(enabled: @escaping () -> Bool, ignore: @escaping () -> [String]) {
+        self.enabled = enabled
+        self.ignore = ignore
+    }
 
     public func start() {
         guard !started else { return }
@@ -22,6 +28,7 @@ import GazeCore
         refresh()
     }
 
+    /// Removes every listener; the C proc holds an unretained pointer, so this must run before the signal goes away.
     public func stop() {
         started = false
         sync([])
@@ -29,6 +36,7 @@ import GazeCore
     }
 
     public func contribute(to activity: inout Activity) {
+        guard enabled() else { return }
         for app in Self.meetingApps(users, ignore: ignore()) { activity.hardReasons.insert(.meeting(app: app)) }
     }
 
@@ -38,7 +46,7 @@ import GazeCore
 
     // MARK: CoreAudio
 
-    private func refresh() {
+    fileprivate func refresh() {
         guard started else { return }
         let system = AudioObjectID(kAudioObjectSystemObject)
         let processes = Self.ids(system, kAudioHardwarePropertyProcessObjectList)
@@ -57,7 +65,7 @@ import GazeCore
         }
         let me = getpid()
         users = processes.compactMap { process in
-            guard (Self.value(process, kAudioProcessPropertyIsRunningInput) as UInt32?) == 1,
+            guard (Self.value(process, kAudioProcessPropertyIsRunningInput) as UInt32?) ?? 0 != 0,
                   let pid: pid_t = Self.value(process, kAudioProcessPropertyPID), pid != me else { return nil }
             let raw = Self.string(process, kAudioProcessPropertyBundleID)
             let app = AppAttribution.attribute(bundleID: raw, pid: pid)
@@ -65,19 +73,17 @@ import GazeCore
         }
     }
 
-    /// Adds listeners for `want`, removes stale ones (dead objects included; their removal errors are harmless).
+    /// Adds listeners for `want` and removes stale ones (dead objects included; their removal errors are harmless).
     private func sync(_ want: Set<Key>) {
-        for (key, block) in listeners where !want.contains(key) {
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        for key in listeners.subtracting(want) {
             var address = Self.address(key.selector)
-            AudioObjectRemovePropertyListenerBlock(key.object, &address, .main, block)
-            listeners[key] = nil
+            AudioObjectRemovePropertyListener(key.object, &address, micListener, context)
+            listeners.remove(key)
         }
-        for key in want where listeners[key] == nil {
-            let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            }
+        for key in want.subtracting(listeners) {
             var address = Self.address(key.selector)
-            if AudioObjectAddPropertyListenerBlock(key.object, &address, .main, block) == noErr { listeners[key] = block }
+            if AudioObjectAddPropertyListener(key.object, &address, micListener, context) == noErr { listeners.insert(key) }
         }
     }
 
@@ -88,10 +94,11 @@ import GazeCore
     private nonisolated static func value<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> T? {
         var address = address(selector)
         var size = UInt32(MemoryLayout<T>.size)
-        let result = UnsafeMutablePointer<T>.allocate(capacity: 1)
+        let result = UnsafeMutableRawPointer.allocate(byteCount: MemoryLayout<T>.size, alignment: MemoryLayout<T>.alignment)
         defer { result.deallocate() }
+        result.initializeMemory(as: UInt8.self, repeating: 0, count: MemoryLayout<T>.size)
         guard AudioObjectGetPropertyData(object, &address, 0, nil, &size, result) == noErr else { return nil }
-        return result.pointee
+        return result.load(as: T.self)
     }
 
     private nonisolated static func ids(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> [AudioObjectID]? {
@@ -111,4 +118,13 @@ import GazeCore
         let value = ref.takeRetainedValue() as String
         return value.isEmpty ? nil : value
     }
+}
+
+/// One C proc for every registration, so removal matches (blocks bridged from Swift never compare equal).
+/// Runs on a CoreAudio thread; the signal is retained into the main-queue hop while still registered.
+private func micListener(_: AudioObjectID, _: UInt32, _: UnsafePointer<AudioObjectPropertyAddress>, _ context: UnsafeMutableRawPointer?) -> OSStatus {
+    guard let context else { return noErr }
+    let signal = Unmanaged<MicrophoneSignal>.fromOpaque(context).takeUnretainedValue()
+    DispatchQueue.main.async { MainActor.assumeIsolated { signal.refresh() } }
+    return noErr
 }

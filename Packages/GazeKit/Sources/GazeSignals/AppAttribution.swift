@@ -10,20 +10,22 @@ public enum AppAttribution {
                   parentOf: parentOf, bundleIDOf: bundleIDOf, nameOf: nameOf).name
     }
 
-    static let prefixTable: [(prefix: String, app: String)] = [
-        ("com.apple.WebKit.", webKitMarker),
-        ("com.google.Chrome.helper", "Google Chrome"),
-        ("us.zoom.", "zoom.us"),
-        ("com.microsoft.teams2.", "Microsoft Teams"),
+    /// `bundleID` is the app's own id, so ignore-listing the app also covers its helpers.
+    static let prefixTable: [(prefix: String, app: String, bundleID: String)] = [
+        ("com.apple.WebKit.", "Safari", "com.apple.Safari"), // replaced by the frontmost WebKit browser when known
+        ("com.google.Chrome.helper", "Google Chrome", "com.google.Chrome"),
+        ("us.zoom.", "zoom.us", "us.zoom.xos"),
+        ("com.microsoft.teams2.", "Microsoft Teams", "com.microsoft.teams2"),
     ]
-    private static let webKitMarker = "<frontmost WebKit browser>"
 
     /// Order: prefix table, then the nearest ancestor below launchd with a named bundle, then the process's own bundle.
-    /// `bundleID` is the resolved app's id when known (nil for prefix matches); ignore-lists match it as well as the raw id.
-    static func attribute(bundleID: String?, pid: pid_t, frontmostWebKitBrowser: String?, parentOf: (pid_t) -> pid_t?,
-                          bundleIDOf: (pid_t) -> String?, nameOf: (String) -> String?) -> (name: String, bundleID: String?) {
+    /// `bundleID` is the resolved app's id; ignore-lists match it as well as the raw id.
+    static func attribute(bundleID: String?, pid: pid_t, frontmostWebKitBrowser: String?, frontmostWebKitBrowserID: String? = nil,
+                          parentOf: (pid_t) -> pid_t?, bundleIDOf: (pid_t) -> String?,
+                          nameOf: (String) -> String?) -> (name: String, bundleID: String?) {
         if let bundleID, let hit = prefixTable.first(where: { bundleID.hasPrefix($0.prefix) }) {
-            return (hit.app == webKitMarker ? frontmostWebKitBrowser ?? "Safari" : hit.app, nil)
+            guard hit.prefix == "com.apple.WebKit.", let browser = frontmostWebKitBrowser else { return (hit.app, hit.bundleID) }
+            return (browser, frontmostWebKitBrowserID ?? hit.bundleID)
         }
         var seen: Set<pid_t> = [pid]
         var current = pid
@@ -40,9 +42,10 @@ public enum AppAttribution {
     /// Orion included; Safari web apps and other WebKit shells fall back to "Safari".
     static let webKitBrowsers: Set<String> = ["com.apple.Safari", "com.apple.SafariTechnologyPreview", "com.kagi.kagimacOS"]
 
-    @MainActor static func frontmostWebKitBrowser() -> String? {
-        guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier, webKitBrowsers.contains(id) else { return nil }
-        return app.localizedName
+    @MainActor static func frontmostWebKitBrowser() -> (name: String, bundleID: String)? {
+        guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier, webKitBrowsers.contains(id),
+              let name = app.localizedName else { return nil }
+        return (name, id)
     }
 
     static func parentPID(_ pid: pid_t) -> pid_t? {
@@ -61,7 +64,8 @@ public enum AppAttribution {
 
     /// Live attribution of one process.
     @MainActor static func attribute(bundleID: String?, pid: pid_t) -> (name: String, bundleID: String?) {
-        attribute(bundleID: bundleID, pid: pid, frontmostWebKitBrowser: frontmostWebKitBrowser(),
-                  parentOf: parentPID, bundleIDOf: { AppAttribution.bundleID(ofPID: $0) }, nameOf: appName)
+        let browser = frontmostWebKitBrowser()
+        return attribute(bundleID: bundleID, pid: pid, frontmostWebKitBrowser: browser?.name, frontmostWebKitBrowserID: browser?.bundleID,
+                         parentOf: parentPID, bundleIDOf: { AppAttribution.bundleID(ofPID: $0) }, nameOf: appName)
     }
 }

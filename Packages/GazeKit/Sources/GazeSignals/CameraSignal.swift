@@ -1,4 +1,5 @@
 import CoreMediaIO
+import Foundation
 import GazeCore
 
 /// Camera (hard reason): any CoreMediaIO device running somewhere. Event-driven: listeners on the device list and each device.
@@ -7,12 +8,17 @@ import GazeCore
     struct Device: Equatable { let uid: String; let name: String }
     private struct Key: Hashable { let object: CMIOObjectID; let selector: CMIOObjectPropertySelector }
 
+    private let enabled: () -> Bool
     private let ignoreDevices: () -> [String]
     private var running: [Device] = []
-    private var listeners: [Key: CMIOObjectPropertyListenerBlock] = [:]
+    private var listeners: Set<Key> = []
     private var started = false
+    var listenerCount: Int { listeners.count }
 
-    public init(ignoreDevices: @escaping () -> [String]) { self.ignoreDevices = ignoreDevices }
+    public init(enabled: @escaping () -> Bool, ignoreDevices: @escaping () -> [String]) {
+        self.enabled = enabled
+        self.ignoreDevices = ignoreDevices
+    }
 
     public func start() {
         guard !started else { return }
@@ -20,6 +26,7 @@ import GazeCore
         refresh()
     }
 
+    /// Removes every listener; the C proc holds an unretained pointer, so this must run before the signal goes away.
     public func stop() {
         started = false
         sync([])
@@ -27,13 +34,14 @@ import GazeCore
     }
 
     public func contribute(to activity: inout Activity) {
+        guard enabled() else { return }
         let ignore = ignoreDevices()
         for device in running where !ignore.contains(device.uid) { activity.hardReasons.insert(.camera(device: device.name)) }
     }
 
     // MARK: CoreMediaIO
 
-    private func refresh() {
+    fileprivate func refresh() {
         guard started else { return }
         let system = CMIOObjectID(kCMIOObjectSystemObject)
         let devices = Self.ids(system, CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices)) ?? []
@@ -47,19 +55,17 @@ import GazeCore
         }
     }
 
-    /// Adds listeners for `want`, removes stale ones (removal errors for unplugged devices are harmless).
+    /// Adds listeners for `want` and removes stale ones (removal errors for unplugged devices are harmless).
     private func sync(_ want: Set<Key>) {
-        for (key, block) in listeners where !want.contains(key) {
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        for key in listeners.subtracting(want) {
             var address = Self.address(key.selector)
-            CMIOObjectRemovePropertyListenerBlock(key.object, &address, .main, block)
-            listeners[key] = nil
+            CMIOObjectRemovePropertyListener(key.object, &address, cameraListener, context)
+            listeners.remove(key)
         }
-        for key in want where listeners[key] == nil {
-            let block: CMIOObjectPropertyListenerBlock = { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.refresh() }
-            }
+        for key in want.subtracting(listeners) {
             var address = Self.address(key.selector)
-            if CMIOObjectAddPropertyListenerBlock(key.object, &address, .main, block) == noErr { listeners[key] = block }
+            if CMIOObjectAddPropertyListener(key.object, &address, cameraListener, context) == noErr { listeners.insert(key) }
         }
     }
 
@@ -72,10 +78,11 @@ import GazeCore
         var address = address(selector)
         let size = UInt32(MemoryLayout<T>.size)
         var used: UInt32 = 0
-        let result = UnsafeMutablePointer<T>.allocate(capacity: 1)
+        let result = UnsafeMutableRawPointer.allocate(byteCount: MemoryLayout<T>.size, alignment: MemoryLayout<T>.alignment)
         defer { result.deallocate() }
+        result.initializeMemory(as: UInt8.self, repeating: 0, count: MemoryLayout<T>.size)
         guard CMIOObjectGetPropertyData(object, &address, 0, nil, size, &used, result) == noErr else { return nil }
-        return result.pointee
+        return result.load(as: T.self)
     }
 
     private nonisolated static func ids(_ object: CMIOObjectID, _ selector: CMIOObjectPropertySelector) -> [CMIOObjectID]? {
@@ -96,4 +103,13 @@ import GazeCore
         guard CMIOObjectGetPropertyData(object, &address, 0, nil, size, &used, &ref) == noErr, let ref else { return nil }
         return ref.takeRetainedValue() as String
     }
+}
+
+/// One C proc for every registration, so removal matches (blocks bridged from Swift never compare equal).
+/// Runs on a CoreMediaIO thread; the signal is retained into the main-queue hop while still registered.
+private func cameraListener(_: CMIOObjectID, _: UInt32, _: UnsafePointer<CMIOObjectPropertyAddress>?, _ context: UnsafeMutableRawPointer?) -> OSStatus {
+    guard let context else { return noErr }
+    let signal = Unmanaged<CameraSignal>.fromOpaque(context).takeUnretainedValue()
+    DispatchQueue.main.async { MainActor.assumeIsolated { signal.refresh() } }
+    return noErr
 }
