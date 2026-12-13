@@ -19,7 +19,7 @@
 | Working, average CPU | 0.26% (max 17.3%, one sample, a reminder appearing) | < 1% | PASS |
 | Working, RSS | avg 72.3 MB, max 77.0 MB | v1: 90 MB | lower than v1 |
 
-  Run 1 (idle threshold 3600 s) happened while the Mac had been idle for about 6 h, so Gaze counted the user as away: 0.17% CPU, 66.5 MB average, 72.0 MB max. It is not a "working" sample, so run 2 used `idleThreshold` 86400 to stay present. Stats check: after 120 s, `rollups.json` held today's `screenTime` 121 and an `apps` entry (`com.apple.loginwindow`, the screen was locked or idle); after SIGTERM it held 137, so the quit flush works.
+  Run 1 (`idleThreshold` 3600) was invalid: the Mac had been idle about 6 h, so Gaze counted the user as away (0.17% CPU, 72.0 MB max). Run 2 used `idleThreshold` 86400 to stay present. Stats check: after 120 s `rollups.json` held `screenTime` 121 and an `apps` entry (`com.apple.loginwindow`); after SIGTERM it held 137 (quit flush works).
 - Owner: repeat on Release in Activity Monitor with a browser enabled for website stats: `Release work CPU/RSS: ____`
 
 ## What agents already verified live (Debug build, folder restored, no process left)
@@ -79,6 +79,9 @@
 | Focus Filter mode "Pause Gaze" while a Focus is on: menu bar shows "Focus"; ending the Focus clears it | Release | |
 | Focus Filter mode "Stop Gaze": Gaze stops; ending the Focus starts it again | Release | |
 | Quit and relaunch Gaze during a "Pause Gaze" Focus: menu bar still shows "Focus" | Release | |
+| Quit Gaze, then turn on a Focus whose Gaze filter is Stop (and one with Pause): Gaze launches and applies it (stopped, or "Focus" in the menu bar) | Release | |
+| Switch directly from Focus A to Focus B (both Stop): Gaze stays stopped; ending B starts it again | Release | |
+| Start Gaze by hand during a Focus Stop, then end the Focus: Gaze keeps running and does not stop or restart unexpectedly | Release | |
 | A Shortcut hook and an AppleScript hook each run on a break start | Release | |
 
 If the Shortcuts or Focus Filter entries are missing, v2 still ships the feature; note it as unverified (see `docs/superpowers/spikes/2026-12-13-v2-focus-filter.md`).
@@ -98,6 +101,8 @@ If the Shortcuts or Focus Filter entries are missing, v2 still ships the feature
 |---|---|---|
 | Settings, Automation, "Install command-line tool" writes `gaze` to `~/.local/bin`; `gaze status` prints the state | Release | |
 | `gaze break 10`, `gaze pause 1`, `gaze resume`, `gaze emergency` work from Terminal | Release | |
+| The installer refuses to overwrite an existing non-Gaze `gaze` file and shows a message | Release | |
+| Installing into `/opt/homebrew/bin` (chosen in the panel) works | Release | |
 
 ## Calendar Smart Pause
 
