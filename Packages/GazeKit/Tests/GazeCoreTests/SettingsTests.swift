@@ -292,3 +292,9 @@ private func decodeSettings(_ json: String) throws -> GazeSettings {
     s.plannedBreaks = [PlannedBreak(duration: .nan), PlannedBreak(duration: .infinity, days: [3])]
     #expect(s.validated().plannedBreaks.map(\.duration) == [60, 60])
 }
+
+@Test func validatedCleansSharingApps() {
+    var s = GazeSettings()
+    s.smartPause.sharingApps = [" a.b ", "", "  ", "a.b", "c.d"]
+    #expect(s.validated().smartPause.sharingApps == ["a.b", "c.d"])
+}

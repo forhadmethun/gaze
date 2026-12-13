@@ -79,3 +79,5 @@ If either is missing, v2 still ships the feature; note it as unverified (see `do
 | QuickTime screen recording: menu bar shows "Sharing" | Release | |
 | A sharing app does not end a break already in progress | Release | |
 | Remove an app from the list: it no longer defers breaks | Release | |
+| Note: during a ⌘⇧5 recording, check whether `com.apple.screencaptureui` appears in running apps (if not, that branch never fires), and whether QuickTime holds a display assertion while recording (`pmset -g assertions`) | Release | |
+| `screencaptureui` alone defers for at most 30 min per run of the process | Release | |

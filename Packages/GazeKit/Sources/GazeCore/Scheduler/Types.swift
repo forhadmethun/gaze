@@ -33,7 +33,7 @@ public struct AwayEvent: Sendable, Equatable {
 
 public enum PauseReason: Hashable, Sendable {
     case meeting(app: String), camera(device: String), presenting, calendar(title: String?) // hard
-    case sharing(app: String), planned(name: String) // hard
+    case sharing(app: String?), planned(name: String) // hard
     case video(app: String), fullscreen(app: String), game(app: String), deepFocus(app: String), focus // soft
 
     public var isHard: Bool {
@@ -51,7 +51,7 @@ public enum PauseReason: Hashable, Sendable {
         case .camera(let device): "Camera · \(device)"
         case .presenting: "Presenting"
         case .calendar(let title): title.map { "Calendar · \($0)" } ?? "Calendar"
-        case .sharing(let app): "Sharing · \(app)"
+        case .sharing(let app): app.map { "Sharing · \($0)" } ?? "Sharing"
         case .planned(let name): "Planned · \(name)"
         case .video(let app): "Video · \(app)"
         case .fullscreen(let app): "Fullscreen · \(app)"
