@@ -112,13 +112,24 @@ import Testing
                                       deepFocusApps: [DeepFocusApp(bundleID: "d", mode: .foregroundFullscreen)])
     s.menuBarStyle = .progressRing; s.menuBarMode = .sinceLastBreak; s.hideMenuBarIcon = true
     s.showOnAllDisplays = false; s.launchAtLogin = true; s.onboardingDone = true
-    // Every stored property above differs from the default (appearance/content/sounds have no fields yet).
+    s.appearance.background = .folder(URL(filePath: "/tmp/pics")); s.appearance.dim = 0.5; s.appearance.blur = 10
+    // Every stored property above differs from the default (content/sounds have no fields yet).
     let d = GazeSettings()
     for (a, b) in zip(Mirror(reflecting: s).children, Mirror(reflecting: d).children)
-    where !["appearance", "content", "sounds"].contains(a.label ?? "") {
+    where !["content", "sounds"].contains(a.label ?? "") {
         #expect(String(describing: a.value) != String(describing: b.value), "\(a.label ?? "?") is still the default")
     }
     #expect(try JSONDecoder().decode(GazeSettings.self, from: JSONEncoder().encode(s)) == s)
+}
+
+@Test func appearanceIsClampedAndTolerant() throws {
+    var s = GazeSettings()
+    s.appearance.dim = 5; s.appearance.blur = -3
+    #expect(s.validated().appearance.dim == 0.8 && s.validated().appearance.blur == 0)
+    s.appearance.dim = -1; s.appearance.blur = 99
+    #expect(s.validated().appearance.dim == 0 && s.validated().appearance.blur == 60)
+    let bad = try JSONDecoder().decode(GazeSettings.self, from: Data(#"{"appearance":{"background":{"nope":1},"dim":0.4}}"#.utf8))
+    #expect(bad.appearance.background == .animated(.aurora) && bad.appearance.dim == 0.4)
 }
 
 @Test func warnLeadIsClamped() {

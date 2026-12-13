@@ -14,7 +14,7 @@ final class BreakPanel: NSPanel {
         hasShadow = false
         backgroundColor = .clear
         isReleasedWhenClosed = false
-        contentView = FirstMouseHostingView(rootView: BreakView(model: model))
+        contentView = FirstMouseHostingView(rootView: BreakView(model: model, screen: screen))
         setFrame(screen.frame, display: false)
     }
 

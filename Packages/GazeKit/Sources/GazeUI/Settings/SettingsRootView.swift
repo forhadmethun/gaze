@@ -77,7 +77,7 @@ public struct SettingsRootView: View {
         case .general: GeneralPage(model: model)
         case .breaks: BreaksPage(model: model)
         case .smartPause: SmartPausePage(model: model)
-        case .appearance: AppearancePage()
+        case .appearance: AppearancePage(model: model)
         case .about: AboutPage(model: model)
         case .reminders, .plannedBreaks, .automation, .stats: EmptyView() // not selectable
         }

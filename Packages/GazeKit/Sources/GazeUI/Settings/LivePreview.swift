@@ -1,3 +1,4 @@
+import AppKit
 import GazeCore
 import SwiftUI
 
@@ -13,7 +14,7 @@ struct LivePreview: View {
             GeometryReader { geo in
                 let scale = geo.size.width / Self.display.width
                 ZStack(alignment: .topTrailing) {
-                    BreakView(model: breakModel)
+                    BreakView(model: breakModel, screen: NSScreen.main)
                     ToastView(model: toastModel).padding(Tokens.space[4])
                 }
                 .frame(width: Self.display.width, height: Self.display.height)
@@ -43,8 +44,10 @@ struct LivePreview: View {
         }
         let info = BreakInfo(kind: .short, total: total, remaining: total * 0.6, skip: skip,
                              endEarlyAt: skip == .none ? nil : 0.8 * total, snoozable: settings.difficulty != .hardcore)
-        return BreakViewModel(info: info, headline: "Rest your eyes", idea: "Look at something 20 feet away.",
-                              snoozeOptions: settings.snoozeOptions)
+        let m = BreakViewModel(info: info, headline: "Rest your eyes", idea: "Look at something 20 feet away.",
+                               snoozeOptions: settings.snoozeOptions)
+        m.appearance = settings.appearance
+        return m
     }
 
     private var toastModel: ToastModel {

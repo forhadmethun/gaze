@@ -56,6 +56,8 @@ import UniformTypeIdentifiers
         a.setLaunchAtLogin = { _ in }
         a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
         a.chooseApps = { [weak self] in self?.chooseApps() ?? [] }
+        a.chooseImage = { Self.choose(files: true) }
+        a.chooseFolder = { Self.choose(files: false) }
         a.cameras = { CameraSignal.devices() }
         a.exportSettings = { [weak self] in self?.exportSettings() }
         a.importSettings = { [weak self] in self?.importSettings() }
@@ -65,6 +67,15 @@ import UniformTypeIdentifiers
             NSWorkspace.shared.activateFileViewerSelecting([Paths.support.appending(path: "settings.json")])
         }
         return a
+    }
+
+    private static func choose(files: Bool) -> URL? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = files
+        panel.canChooseDirectories = !files
+        if files { panel.allowedContentTypes = [.png, .jpeg, .heic] }
+        panel.prompt = "Choose"
+        return panel.runModal() == .OK ? panel.url : nil
     }
 
     private func chooseApps() -> [String] {

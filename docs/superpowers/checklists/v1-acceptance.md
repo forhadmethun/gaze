@@ -100,3 +100,13 @@ Run `make run`, then open Settings from the Quick Look popover (or `open -g "gaz
 - [ ] About: Export…, then change a value, then Import… the exported file: the old value is back. Import a non-JSON file: an alert, nothing changes. Restore defaults… asks first, then resets. Reveal settings file opens Finder on settings.json.
 - [ ] Put Safari in fullscreen, open Settings from the popover: the window shows over it.
 - [ ] With Debug short timers on, edit a setting: short timers stay in force.
+
+## Task 16: Break backgrounds (owner)
+
+Automated already: every gradient, animated preset and wallpaper (nil screen) renders; folder pick (images only, empty/missing falls back to slate); mesh points stay in the unit square and move; settings round trip, clamps (dim 0...0.8, blur 0...60) and a corrupt background decoding to the default. Live, `gaze-dev://break?seconds=10` then `gaze-dev://emergency` ran without a crash.
+- [ ] Appearance page: each tile (8 gradients, 3 animated, wallpaper) shows and selects; the live preview follows.
+- [ ] "Choose image…" and "Choose folder…" open pickers; the choice shows in the preview and a real break (folder: one image per break, the same on every display).
+- [ ] Animated (Aurora, Nebula, Drift) drifts slowly in a real break; with Reduce Motion on it is still.
+- [ ] Wallpaper: each display shows its own wallpaper, blurred. With a dynamic/aerial wallpaper it falls back to the slate gradient.
+- [ ] Dim and blur sliders change every choice. Pick a huge photo: the break appears at once, the photo fades in after.
+- [ ] An unreadable image or an empty/deleted folder shows the slate gradient, no crash.

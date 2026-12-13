@@ -1,3 +1,4 @@
+import AppKit
 import GazeCore
 import SwiftUI
 
@@ -6,10 +7,12 @@ public enum BreakButton: Hashable, Sendable { case skip, skipDisabled, endEarly,
 /// The full-screen break (spec §9 Break screen).
 public struct BreakView: View {
     var model: BreakViewModel
+    /// This panel's display, for the per-screen wallpaper.
+    var screen: NSScreen?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
 
-    public init(model: BreakViewModel) { self.model = model }
+    public init(model: BreakViewModel, screen: NSScreen? = nil) { self.model = model; self.screen = screen }
 
     /// Which pills show. `.none` (Hardcore) shows nothing at all.
     public static func visibleButtons(for info: BreakInfo) -> Set<BreakButton> {
@@ -63,10 +66,7 @@ public struct BreakView: View {
         let info = model.info
         let left = Int(max(0, info.remaining).rounded(.up))
         ZStack {
-            Rectangle().fill(.background)
-            // shortcut: placeholder gradient until Task 16 adds Backgrounds.
-            LinearGradient(colors: [.mint.opacity(0.5), .teal.opacity(0.35), .indigo.opacity(0.45)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            BackgroundView(model.appearance.background, screen: screen, dim: model.appearance.dim, blur: model.appearance.blur)
             VStack(spacing: Tokens.space[5]) {
                 if model.welcomeBack {
                     Text("Welcome back").font(.system(size: 44, weight: .semibold, design: .rounded))

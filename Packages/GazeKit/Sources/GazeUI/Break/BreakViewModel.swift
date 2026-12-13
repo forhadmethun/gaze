@@ -9,6 +9,8 @@ import Observation
     public var headline: String
     public var idea: String?
     public var snoozeOptions: [TimeInterval]
+    /// Background, dim and blur. A folder is already resolved to one image by the app.
+    public var appearance = AppearanceSettings()
     /// Shown for 2 s after the break, before the panels fade out.
     public var welcomeBack = false
     public var onSkip: () -> Void = {}

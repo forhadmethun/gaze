@@ -5,11 +5,31 @@ public enum PresetID: String, Codable, Sendable, CaseIterable { case balanced, d
 public enum MenuBarStyle: String, Codable, Sendable { case icon, text, iconAndText, progressRing }
 public enum MenuBarMode: String, Codable, Sendable { case untilBreak, sinceLastBreak }
 
-// Tasks 16-18 add fields to these three.
+public enum GradientPreset: String, Codable, CaseIterable, Sendable { case dawn, lagoon, forest, dusk, ember, slate, mint, plum }
+public enum AnimatedPreset: String, Codable, CaseIterable, Sendable { case aurora, nebula, drift }
+
+public enum BackgroundChoice: Codable, Equatable, Sendable {
+    case gradient(GradientPreset), animated(AnimatedPreset), wallpaper, image(URL), folder(URL)
+}
+
 public struct AppearanceSettings: Codable, Equatable, Sendable {
+    public var background: BackgroundChoice = .animated(.aurora)
+    public var dim = 0.25   // 0...0.8
+    public var blur = 30.0  // 0...60
     public static let `default` = AppearanceSettings()
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case background, dim, blur }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = AppearanceSettings()
+        // A background this build can't read (hand edit, newer file) falls back instead of voiding all settings.
+        background = (try? c.decodeIfPresent(BackgroundChoice.self, forKey: .background)) ?? d.background
+        dim = try c.decodeIfPresent(Double.self, forKey: .dim) ?? d.dim
+        blur = try c.decodeIfPresent(Double.self, forKey: .blur) ?? d.blur
+    }
 }
+// Tasks 17-18 add fields to these two.
 public struct ContentSettings: Codable, Equatable, Sendable {
     public static let `default` = ContentSettings()
     public init() {}
@@ -137,6 +157,8 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.holdOffCap = max(holdOffCap, 0)
         s.maxSoftDeferral = maxSoftDeferral.map { max($0, 60) }
         s.warnLead = min(max(warnLead, 15), 300, s.workInterval) // work is ≥ 60, so this stays ≥ 15
+        s.appearance.dim = min(max(appearance.dim, 0), 0.8)
+        s.appearance.blur = min(max(appearance.blur, 0), 60)
         if s.officeHours.enabled && s.officeHours.days.isEmpty { s.officeHours.days = OfficeHours.default.days }
         return s
     }

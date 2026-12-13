@@ -10,6 +10,9 @@ public struct SettingsActions {
     public var previewBreak: () -> Void = {}
     /// Bundle ids of apps the user picked, or empty if cancelled.
     public var chooseApps: () -> [String] = { [] }
+    /// An image file or a folder of images the user picked, or nil if cancelled.
+    public var chooseImage: () -> URL? = { nil }
+    public var chooseFolder: () -> URL? = { nil }
     /// Connected cameras as (UID, name).
     public var cameras: () -> [(uid: String, name: String)] = { [] }
     public var exportSettings: () -> Void = {}

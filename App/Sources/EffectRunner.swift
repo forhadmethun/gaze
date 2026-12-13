@@ -85,6 +85,10 @@ import os
         // shortcut: fixed copy until Task 17 supplies messages and ideas.
         let model = BreakViewModel(info: info, headline: "Rest your eyes", idea: "Let your gaze settle on something far away.",
                                    snoozeOptions: engine?.settings.snoozeOptions ?? [])
+        if let a = engine?.settings.appearance {
+            model.appearance = a
+            model.appearance.background = a.background.resolvedForBreak() // one random image per break, shared by every screen
+        }
         model.onSkip = { [weak self] in self?.engine?.send(.skip) }
         model.onEndEarly = { [weak self] in self?.engine?.send(.endEarly) }
         model.onSnooze = { [weak self] s in self?.engine?.send(.snooze(s)) }

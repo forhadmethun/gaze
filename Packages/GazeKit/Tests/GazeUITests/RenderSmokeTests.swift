@@ -60,4 +60,48 @@ import Testing
         #expect(BreakView.action(for: .enter, info: info(.anytime, elapsed: 16, endEarlyAt: 16)) == .endEarly)
         #expect(BreakView.action(for: .enter, info: info(.none, elapsed: 16, endEarlyAt: 16)) == nil)
     }
+
+    // MARK: backgrounds (Task 16)
+
+    nonisolated static let allChoices: [BackgroundChoice] =
+        GradientPreset.allCases.map { .gradient($0) } + AnimatedPreset.allCases.map { .animated($0) } + [.wallpaper]
+
+    @Test(arguments: allChoices)
+    func rendersEveryBackground(choice: BackgroundChoice) {
+        let r = ImageRenderer(content: BackgroundView(choice, screen: nil, dim: 0.25, blur: 30).frame(width: 640, height: 400))
+        #expect(r.nsImage != nil)
+    }
+
+    @Test func breakViewRendersWithABackground() {
+        let model = BreakViewModel(info: info(.anytime), headline: "Rest", idea: nil, snoozeOptions: [])
+        model.appearance.background = .gradient(.plum)
+        #expect(ImageRenderer(content: BreakView(model: model).frame(width: 640, height: 400)).nsImage != nil)
+    }
+
+    @Test func folderPickChoosesOnlyImageFiles() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "gaze-bg-\(UUID())")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        #expect(BackgroundChoice.folder(dir).resolvedForBreak() == .gradient(.slate)) // empty
+        try Data().write(to: dir.appending(path: "notes.txt"))
+        #expect(BackgroundChoice.folder(dir).resolvedForBreak() == .gradient(.slate))
+        let img = dir.appending(path: "a.HEIC")
+        try Data().write(to: img)
+        guard case .image(let picked) = BackgroundChoice.folder(dir).resolvedForBreak() else { Issue.record("no image picked"); return }
+        #expect(picked.lastPathComponent == img.lastPathComponent)
+        #expect(BackgroundChoice.folder(dir.appending(path: "missing")).resolvedForBreak() == .gradient(.slate))
+        #expect(BackgroundChoice.wallpaper.resolvedForBreak() == .wallpaper)
+    }
+
+    @Test func meshStaysInUnitSquareAndMoves() {
+        for t in stride(from: 0.0, to: 120, by: 7) {
+            let pts = BackgroundView.meshPoints(at: t)
+            #expect(pts.count == 9 && pts.allSatisfy { (0...1).contains($0.x) && (0...1).contains($0.y) })
+        }
+        #expect(BackgroundView.meshPoints(at: 0) != BackgroundView.meshPoints(at: 5))
+    }
+
+    @Test func unreadableImageLoadsAsNil() {
+        #expect(BackgroundView.loadImage(URL(filePath: "/nonexistent.png"), maxPixel: 100) == nil)
+    }
 }
