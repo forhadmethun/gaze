@@ -27,6 +27,7 @@ struct RemindersPage: View {
             }
             Section {
                 Toggle("Reset timers after each break", isOn: $model.settings.reminders.resetAfterBreak)
+                Toggle("Ripple when a reminder appears", isOn: $model.settings.reminders.ripple)
                 Text("Reminders pause while you're away, in a break or in a call, and show together afterwards.")
                     .font(.caption).foregroundStyle(.secondary)
             }

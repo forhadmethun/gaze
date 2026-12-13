@@ -117,7 +117,7 @@ import Testing
     s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]; s.content.longMode = .sequential
     s.sounds.headsUp = .none; s.sounds.breakStart = .file(URL(filePath: "/tmp/a.wav")); s.sounds.breakEnd = .system("Ping"); s.sounds.volume = 0.2
     s.smartPause.calendar = true; s.smartPause.hideCalendarTitles = true; s.smartPause.sharing = true; s.smartPause.sharingApps = ["x.y"]
-    s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false
+    s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false; s.reminders.ripple = false
     s.reminders.custom = [Reminder(title: "Water", symbol: "drop", size: .large, interval: 900, sound: .file(URL(filePath: "/tmp/w.wav")), stayUntilTicked: true)]
     s.plannedBreaks = [PlannedBreak(name: "Walk", symbol: "figure.walk", start: DateComponents(hour: 15, minute: 5), duration: 600, days: [1, 7], enabled: false)]
     s.stats.enabled = false; s.stats.appUsage = false; s.stats.websiteBrowsers = ["com.apple.Safari"]; s.stats.retentionDays = 90
@@ -305,4 +305,12 @@ private func decodeSettings(_ json: String) throws -> GazeSettings {
     var s = GazeSettings()
     s.smartPause.sharingApps = [" a.b ", "", "  ", "a.b", "c.d"]
     #expect(s.validated().smartPause.sharingApps == ["a.b", "c.d"])
+}
+
+@Test func rippleDefaultsOnAndDecodesWhenMissing() throws {
+    let old = try JSONDecoder().decode(ReminderSettings.self, from: Data(#"{"resetAfterBreak":false}"#.utf8))
+    #expect(old.ripple == true && old.resetAfterBreak == false)
+    var r = ReminderSettings(); r.ripple = false
+    let back = try JSONDecoder().decode(ReminderSettings.self, from: JSONEncoder().encode(r))
+    #expect(back.ripple == false)
 }

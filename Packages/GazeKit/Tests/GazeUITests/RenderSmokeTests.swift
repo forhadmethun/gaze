@@ -153,6 +153,12 @@ import Testing
         #expect((folded?.height ?? 0) > (plain?.height ?? 0))
     }
 
+    @Test(arguments: [true, false])
+    func reminderViewRendersWithAndWithoutRipple(ripple: Bool) {
+        let v = ReminderView(reminders: [reminder(.medium), reminder(.small)], folded: [reminder(.large, sticky: true)], ripple: ripple, onTick: { _ in })
+        #expect(ImageRenderer(content: v).nsImage != nil)
+    }
+
     private func chipWidth(_ chips: QuickLookChips) -> CGFloat? {
         ImageRenderer(content: QuickLookChipsView(chips: chips)).nsImage?.size.width
     }

@@ -21,7 +21,7 @@ import GazeUI
     }()
 
     private func view() -> ReminderView {
-        ReminderView(reminders: stack.cards, folded: stack.folded, onTick: { [weak self] id in self?.mutate { $0.dismiss(id) } },
+        ReminderView(reminders: stack.cards, folded: stack.folded, ripple: settings.ripple, onTick: { [weak self] id in self?.mutate { $0.dismiss(id) } },
                      onExpand: { [weak self] id in self?.mutate { $0.expand(id) } })
     }
 
