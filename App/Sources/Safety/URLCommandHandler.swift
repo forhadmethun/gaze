@@ -13,7 +13,7 @@ import os
         switch ((url.host() ?? "").lowercased(), url.path()) {
         case ("emergency", _): engine.emergencyExit()
         case ("break", _):
-            if let s = number("seconds") { engine.send(.customBreak(s, .url)) } else { engine.send(.startBreakNow) }
+            if let s = number("seconds") { engine.send(.customBreak(s, .url)) } else { engine.send(.startNextBreak(.url)) }
         case ("pause", _):
             if let m = number("minutes") { engine.send(.pause(.minutes(Int(min(max(m, 1), 1440))))) } else { engine.send(.pause(.indefinitely)) }
         case ("resume", _): engine.send(.resume)

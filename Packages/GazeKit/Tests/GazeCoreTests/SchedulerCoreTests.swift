@@ -273,6 +273,13 @@ struct SchedulerCoreTests {
         #expect(startedBreak(h2.send(.customBreak(120, .ui)))?.skip == .after(5)) // custom stays skippable
     }
 
+    @Test func urlStartedNextBreakStaysSkippableInHardcore() {
+        var s = GazeSettings.preset(.balanced); s.difficulty = .hardcore
+        var h = Harness(settings: s); h.advance(100)
+        let b = startedBreak(h.send(.startNextBreak(.url)))
+        #expect(b?.skip == .after(5)); #expect(b?.total == s.shortBreak); #expect(b?.kind == .short)
+    }
+
     @Test func skipOutsideBreakSkipsNextBreak() {
         var h = Harness(settings: .preset(.deepFocus)); h.advance(2650) // warning
         #expect(h.scheduler.skipAvailable)

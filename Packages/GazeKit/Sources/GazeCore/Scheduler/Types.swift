@@ -101,7 +101,7 @@ public enum Effect: Equatable, Sendable {
 }
 
 public enum Command: Sendable {
-    case startBreakNow, customBreak(TimeInterval, BreakSource), snooze(TimeInterval), skip, endEarly, emergencyExit
+    case startBreakNow, startNextBreak(BreakSource), customBreak(TimeInterval, BreakSource), snooze(TimeInterval), skip, endEarly, emergencyExit
     case pause(PauseDuration), resume, start, stop, undoLastAway, enterSafeMode
 }
 

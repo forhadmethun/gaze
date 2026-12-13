@@ -99,6 +99,10 @@ public struct Scheduler: Sendable {
             guard canStartBreak else { return [] }
             let kind = nextBreakKind
             fx = beginBreak(makeBreak(kind, total: length(of: kind), source: .ui))
+        case .startNextBreak(let source):
+            guard canStartBreak else { return [] }
+            let kind = nextBreakKind
+            fx = beginBreak(makeBreak(kind, total: length(of: kind), source: source))
         case .customBreak(let seconds, let source):
             guard canStartBreak else { return [] }
             let range: ClosedRange<TimeInterval> = switch source {
@@ -290,12 +294,12 @@ public struct Scheduler: Sendable {
     }
 
     func makeBreak(_ kind: BreakKind, total: TimeInterval, source: BreakSource) -> BreakInfo {
-        // Start now (.ui) is the scheduled break brought forward, so it gets the difficulty's policy; custom breaks stay skippable.
+        // Start now (.ui) is the scheduled break brought forward, so it gets the difficulty's policy; custom, URL and intent breaks stay skippable.
         let regular = kind == .short || kind == .long
         let skip: SkipPolicy = switch settings.difficulty {
         case .casual: .anytime
         case .balanced: .after(5)
-        case .hardcore: regular ? .none : .after(5)
+        case .hardcore: regular && (source == .schedule || source == .ui) ? .none : .after(5)
         }
         return BreakInfo(kind: kind, total: total, remaining: total, skip: skip,
                          endEarlyAt: skip == .none ? nil : 0.8 * total,
