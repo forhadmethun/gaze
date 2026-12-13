@@ -14,7 +14,7 @@ struct StatsPage: View {
             Section("Collect") {
                 Toggle("Record stats", isOn: $model.settings.stats.enabled)
                 Toggle("App usage", isOn: $model.settings.stats.appUsage)
-                Stepper(value: $model.settings.stats.retentionDays, in: 30...3650, step: 30) {
+                Stepper(value: $model.settings.stats.retentionDays, in: 30...3650, step: 10) {
                     Text("Keep stats for \(model.settings.stats.retentionDays) days")
                 }
                 .accessibilityValue("\(model.settings.stats.retentionDays) days")
@@ -47,8 +47,8 @@ struct StatsPage: View {
             }
         }
         .formStyle(.grouped)
-        .task {
-            while !Task.isCancelled {
+        .task(id: model.windowVisible) {
+            while !Task.isCancelled && model.windowVisible {
                 snapshot = model.actions.statsSnapshot()
                 try? await Task.sleep(for: .seconds(10))
             }

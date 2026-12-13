@@ -43,7 +43,7 @@ public struct StatsView: View {
         VStack(spacing: Tokens.space[4]) {
             ScoreRing(score: todayScore)
             Picker("Range", selection: $range) { ForEach(Range.allCases, id: \.self) { Text($0.rawValue) } }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 200)
+                .pickerStyle(.segmented).labelsHidden().frame(width: 200, height: 28)
             if Self.isEmpty(days, ongoing: ongoing) {
                 Text("No stats yet. They appear after your first work session.").foregroundStyle(.secondary).padding(.vertical, Tokens.space[4])
             } else {
@@ -61,19 +61,18 @@ public struct StatsView: View {
     private func minutes(_ s: TimeInterval) -> Double { s / 60 }
 
     private func chart(_ shown: [(key: String, stats: DayStats)]) -> some View {
-        // Time spent on a break is not stored, so the second series is the rest of the screen time.
         let points = shown.flatMap { d in
             [Point(day: Self.label(d.key, calendar: calendar), series: "Work", min: minutes(d.stats.activeWork)),
-             Point(day: Self.label(d.key, calendar: calendar), series: "Other screen time", min: minutes(max(d.stats.screenTime - d.stats.activeWork, 0)))]
+             Point(day: Self.label(d.key, calendar: calendar), series: "Breaks", min: minutes(d.stats.breakTime))]
         }
         let summary = shown.map { "\(Self.label($0.key, calendar: calendar)): \(Self.spoken($0.stats.activeWork)) work" }.joined(separator: ", ")
         return Chart(points) { p in
             BarMark(x: .value("Day", p.day), y: .value("Minutes", p.min)).foregroundStyle(by: .value("Series", p.series))
         }
-        .chartForegroundStyleScale(["Work": Color.accentColor, "Other screen time": Color.secondary.opacity(0.4)])
+        .chartForegroundStyleScale(["Work": Color.accentColor, "Breaks": Color.green.opacity(0.7)])
         .frame(height: 160)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Work and screen time, minutes per day. \(summary)")
+        .accessibilityLabel("Work and break time, minutes per day. \(summary)")
     }
 
     private func tiles(_ t: Tiles) -> some View {
@@ -102,7 +101,7 @@ public struct StatsView: View {
         VStack(alignment: .leading, spacing: Tokens.space[1]) {
             Text("Apps & sites").font(.headline)
             if rows.isEmpty { Text("No app or site usage recorded.").font(.caption).foregroundStyle(.secondary) }
-            ForEach(rows, id: \.id) { r in
+            ForEach(rows, id: \.key) { r in
                 HStack {
                     Image(systemName: r.isSite ? "globe" : "app").foregroundStyle(.secondary).accessibilityHidden(true)
                     Text(r.isSite ? r.id : appNames[r.id] ?? r.id).lineLimit(1)

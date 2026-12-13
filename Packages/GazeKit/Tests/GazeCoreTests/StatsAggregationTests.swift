@@ -69,3 +69,22 @@ struct StatsAggregationTests {
         #expect(((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".jsonl") }.isEmpty)
     }
 }
+
+struct BreakTimeTests {
+    @Test func breakTimeSumsEndedAndNaturalBreaksAndUndoSubtracts() {
+        var d = DayStats()
+        d.apply(.breakEnded(.short, .taken, 20)); d.apply(.breakEnded(.custom, .skipped, 5)); d.apply(.breakEnded(.planned, .taken, 100))
+        d.apply(.naturalBreak(.short, 300))
+        #expect(d.breakTime == 425)
+        d.apply(.naturalBreakUndone(removesSession: false, duration: 300)); #expect(d.breakTime == 125)
+        d.apply(.naturalBreakUndone(removesSession: false, duration: 999)); #expect(d.breakTime == 0) // floor
+    }
+
+    @Test func oldRollupsAndLogLinesStillDecode() throws {
+        let d = try JSONDecoder().decode(DayStats.self, from: Data(#"{"screenTime":5}"#.utf8))
+        #expect(d.breakTime == 0 && d.screenTime == 5)
+        let e = try JSONDecoder().decode(StatsEvent.self, from: Data(#"{"naturalBreakUndone":{"removesSession":true}}"#.utf8))
+        #expect(e == .naturalBreakUndone(removesSession: true, duration: nil))
+        var x = DayStats(); x.apply(e); #expect(x.breakTime == 0)
+    }
+}

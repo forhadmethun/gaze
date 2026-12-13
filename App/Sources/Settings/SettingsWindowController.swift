@@ -23,6 +23,7 @@ import UniformTypeIdentifiers
     private var window: NSWindow?
     private var model: SettingsModel?
     private let log = Logger(category: "settings")
+    private var appNames: [String: String] = [:] // display names never change while running
 
     /// The user asked for Settings, so activating is allowed here (never for a break).
     func show() {
@@ -37,6 +38,7 @@ import UniformTypeIdentifiers
         }
         let window = window ?? makeWindow(model)
         self.window = window
+        model.windowVisible = true
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless() // macOS may refuse the activation (cooperative activation); still bring the window above other apps
@@ -52,7 +54,9 @@ import UniformTypeIdentifiers
         if model.safeMode != safe { model.safeMode = safe }
     }
 
-    func windowWillClose(_ notification: Notification) { flush() }
+    func windowWillClose(_ notification: Notification) { model?.windowVisible = false; flush() }
+    func windowDidMiniaturize(_ notification: Notification) { model?.windowVisible = false }
+    func windowDidDeminiaturize(_ notification: Notification) { model?.windowVisible = true }
 
     private func makeWindow(_ model: SettingsModel) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 600),
@@ -110,10 +114,10 @@ import UniformTypeIdentifiers
         s.days = recorder.recentDays
         s.todayScore = recorder.todayScore
         s.ongoing = recorder.ongoing.flatMap { $0.duration > 0 ? $0 : nil }
-        let ids = Set(s.days.flatMap { $0.stats.apps.keys })
-        for id in ids {
-            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { s.appNames[id] = FileManager.default.displayName(atPath: url.path) }
+        for id in Set(s.days.flatMap { $0.stats.apps.keys }) where appNames[id] == nil {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { appNames[id] = FileManager.default.displayName(atPath: url.path) }
         }
+        s.appNames = appNames
         return s
     }
 

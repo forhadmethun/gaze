@@ -9,6 +9,8 @@ public struct Session: Codable, Equatable, Sendable {
 /// One local day's rollup. Decision 6 defines what counts.
 public struct DayStats: Codable, Equatable, Sendable {
     public var screenTime: TimeInterval = 0, activeWork: TimeInterval = 0, deferredSeconds: TimeInterval = 0
+    /// Seconds on breaks of every kind (ended breaks and natural breaks).
+    public var breakTime: TimeInterval = 0
     public var taken = 0, skipped = 0, natural = 0, plannedTaken = 0, plannedSkipped = 0, emergency = 0, snoozes = 0
     public var sessions: [Session] = []
     public var apps: [String: TimeInterval] = [:] // bundle id → seconds
@@ -21,7 +23,7 @@ public struct DayStats: Codable, Equatable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func d(_ k: CodingKeys) throws -> TimeInterval { try c.decodeIfPresent(TimeInterval.self, forKey: k) ?? 0 }
         func i(_ k: CodingKeys) throws -> Int { try c.decodeIfPresent(Int.self, forKey: k) ?? 0 }
-        screenTime = try d(.screenTime); activeWork = try d(.activeWork); deferredSeconds = try d(.deferredSeconds)
+        screenTime = try d(.screenTime); activeWork = try d(.activeWork); deferredSeconds = try d(.deferredSeconds); breakTime = try d(.breakTime)
         taken = try i(.taken); skipped = try i(.skipped); natural = try i(.natural)
         plannedTaken = try i(.plannedTaken); plannedSkipped = try i(.plannedSkipped)
         emergency = try i(.emergency); snoozes = try i(.snoozes)
@@ -34,7 +36,8 @@ public struct DayStats: Codable, Equatable, Sendable {
     /// from one still bumps `emergency`.
     public mutating func apply(_ event: StatsEvent) {
         switch event {
-        case .breakEnded(let kind, let outcome, _):
+        case .breakEnded(let kind, let outcome, let elapsed):
+            breakTime += max(elapsed, 0)
             if outcome == .emergency { emergency += 1 }
             guard kind == .short || kind == .long else { return }
             switch outcome {
@@ -42,7 +45,7 @@ public struct DayStats: Codable, Equatable, Sendable {
             case .skipped, .emergency: skipped += 1
             case .snoozed: break
             }
-        case .naturalBreak: natural += 1
+        case .naturalBreak(_, let seconds): natural += 1; breakTime += max(seconds, 0)
         case .deferred(let s): deferredSeconds += s
         case .planned(_, let outcome):
             switch outcome {
@@ -51,8 +54,9 @@ public struct DayStats: Codable, Equatable, Sendable {
             }
         case .sessionEnded(let duration, let target): sessions.append(Session(duration: duration, target: target))
         case .snoozed: snoozes += 1
-        case .naturalBreakUndone(let removesSession):
+        case .naturalBreakUndone(let removesSession, let seconds):
             natural = max(0, natural - 1)
+            breakTime = max(0, breakTime - (seconds ?? 0))
             if removesSession, !sessions.isEmpty { sessions.removeLast() }
         }
     }

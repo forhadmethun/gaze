@@ -100,9 +100,10 @@ extension Scheduler {
         guard lastAway?.undoable == true, let p = preCredit else { return [] }
         (activeWork, dueAtWork, cycleCount, snoozesUsed) = (p.work, p.due, p.cycle, p.snoozes)
         (sessionWork, sessionTarget) = (p.session, p.target)
+        let undone = lastAway?.duration
         lastAway?.undoable = false
         preCredit = nil
-        return [.record(.naturalBreakUndone(removesSession: p.endedSession)), .persist] + (isWorkPhase ? resumeWork() : [])
+        return [.record(.naturalBreakUndone(removesSession: p.endedSession, duration: undone)), .persist] + (isWorkPhase ? resumeWork() : [])
     }
 }
 

@@ -30,6 +30,7 @@ public struct UsageRow: Equatable, Sendable {
     public var id: String // bundle id, or a domain when `isSite`
     public var seconds: TimeInterval
     public var isSite: Bool
+    public var key: String { (isSite ? "site:" : "app:") + id }
     public init(id: String, seconds: TimeInterval, isSite: Bool) { self.id = id; self.seconds = seconds; self.isSite = isSite }
 }
 

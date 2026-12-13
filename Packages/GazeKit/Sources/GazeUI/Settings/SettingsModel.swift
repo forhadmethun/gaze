@@ -59,6 +59,8 @@ public struct SettingsActions {
     }
     /// The scheduler is in safe mode after a crash loop: the window shows a banner with Resume.
     public var safeMode = false
+    /// True while the Settings window is on screen; the Stats page refreshes only then.
+    public var windowVisible = false
     @ObservationIgnored public var actions: SettingsActions
     @ObservationIgnored public var debounce: Duration = .milliseconds(300)
     @ObservationIgnored private var committed: GazeSettings
