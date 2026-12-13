@@ -12,7 +12,7 @@ public struct AwayRecord: Equatable, Sendable, Codable {
 
 extension Scheduler {
     /// Rule 1: a tick gap longer than this is a sleep, hang or timer drift.
-    static let maxTickGap: TimeInterval = 5
+    public static let maxTickGap: TimeInterval = 5
 
     /// Tracks away periods (spec §6 rules 1, 2, 13). Returns the work seconds this tick earns
     /// and the effects of a return (credited natural break).

@@ -55,7 +55,7 @@ public struct ReminderView: View {
         .padding(.trailing, titled ? Tokens.space[3] : (r.stayUntilTicked ? Tokens.space[1] : 0))
         .glassSurface(radius: icon / 2)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(r.title)
+        .accessibilityLabel(r.title.isEmpty ? "Reminder" : r.title)
     }
 
     private func foldedOrb(_ r: Reminder) -> some View {

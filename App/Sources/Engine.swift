@@ -114,32 +114,35 @@ import os
         let activity = hub.snapshot()
         lastActivity = activity
         let fx = scheduler.tick(input(activity: activity))
-        tickReminders(activity)
         if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
+        tickReminders(activity) // after the effects: a break that just ended has already hidden its panel
     }
 
     /// Reminders count after the scheduler, so they see this tick's state. A planned wait is not a call (Decision 1).
     private func tickReminders(_ activity: Activity) {
-        let now = Self.mono(), delta = max(0, now - lastReminderMono)
+        let now = Self.mono(), delta = reminderDelta(gap: now - lastReminderMono)
         lastReminderMono = now
         let hard = activity.hardReasons.contains { $0.isHard && !$0.isPlanned }
         let context = ReminderContext.from(state: scheduler.state, away: scheduler.isAway, hardReason: hard)
         guard let appearance = reminderClock.tick(delta: delta, context: context) else { return }
-        showReminder(appearance, settings: settings.reminders, muted: soundsMuted)
+        showReminder(appearance, settings: settings.reminders, respectMute: true)
     }
 
-    private func showReminder(_ appearance: ReminderAppearance, settings: ReminderSettings, muted: Bool) {
+    private func showReminder(_ appearance: ReminderAppearance, settings: ReminderSettings, respectMute: Bool) {
         Self.reminderLog.info("reminder ids \(appearance.ids.map(\.uuidString).joined(separator: ","), privacy: .public)")
-        runner.reminders.show(appearance, settings: settings)
-        if !muted, let sound = appearance.sound { sounds.preview(sound, volume: self.settings.sounds.volume) }
+        // The sound plays only when the card shows, and the mute rule is read then.
+        runner.reminders.show(appearance, settings: settings) { [weak self] in
+            guard let self, let sound = appearance.sound, !(respectMute && soundsMuted) else { return }
+            sounds.preview(sound, volume: self.settings.sounds.volume)
+        }
     }
 
     /// Settings "Preview": shows the reminder for real, sound included even when muted (like the sound ▶︎).
     func previewReminder(_ r: Reminder) {
         var rs = ReminderSettings()
         rs.custom = [r]
-        showReminder(ReminderAppearance(ids: [r.id], sound: r.sound == .none ? nil : r.sound), settings: rs, muted: false)
+        showReminder(ReminderAppearance(ids: [r.id], sound: r.sound == .none ? nil : r.sound), settings: rs, respectMute: false)
     }
 
     var soundsMuted: Bool { SoundPolicy.isMuted(state: scheduler.state, activity: lastActivity, presenting: presenting.isOn) }
