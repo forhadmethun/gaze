@@ -95,6 +95,7 @@ struct StatsTests {
             #expect(d.screenTime == 0) // times live only in rollups
             let bad = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix("rollups.json.bad-") }
             #expect(bad.count == 1)
+            #expect(try Data(contentsOf: dir.appending(path: bad[0])) == Data("{nope".utf8))
         }
     }
 }

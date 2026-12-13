@@ -51,6 +51,9 @@ public struct DayStats: Codable, Equatable, Sendable {
             }
         case .sessionEnded(let duration, let target): sessions.append(Session(duration: duration, target: target))
         case .snoozed: snoozes += 1
+        case .naturalBreakUndone(let removesSession):
+            natural = max(0, natural - 1)
+            if removesSession, !sessions.isEmpty { sessions.removeLast() }
         }
     }
 }

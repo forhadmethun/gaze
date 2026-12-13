@@ -60,9 +60,8 @@ extension Scheduler {
         let counted = min(awayStart ?? prev, prev) // work up to here was already added
         if accruesWork, t < counted {
             // shortcut: assumes the whole backdated window accrued work; wrong if a pause or hold-off sits inside it.
-            let removed = activeWork - max(0, activeWork - (counted - t))
-            activeWork -= removed
-            sessionWork = max(0, sessionWork - removed)
+            activeWork = max(0, activeWork - (counted - t))
+            sessionWork = max(0, sessionWork - (counted - t)) // bounded by itself, so it can't stay over-counted
         }
         awayStart = min(awayStart ?? t, t)
     }
@@ -84,10 +83,12 @@ extension Scheduler {
         var fx: [Effect] = []
         if let kind { // only credited aways are recorded, so a short lock can't wipe out the undo
             lastAway = AwayRecord(duration: a, credited: kind, undoable: true)
-            preCredit = (activeWork, dueAtWork, cycleCount, snoozesUsed)
+            let (session, target) = (sessionWork, sessionTarget)
+            let ended = endSession()
+            preCredit = (activeWork, dueAtWork, cycleCount, snoozesUsed, session, target, !ended.isEmpty)
             cycleCount = kind == .long ? 0 : min(cycleCount + 1, settings.longEvery) // a pending long stays next
             resetWork()
-            fx = endSession() + [.record(.naturalBreak(kind, a)), .persist]
+            fx = ended + [.record(.naturalBreak(kind, a)), .persist]
             if case .deferred = state { state = .working } // the due break was just credited
             if case .holdingOff = state { state = .working }
         }
@@ -97,10 +98,11 @@ extension Scheduler {
     /// "That wasn't a break": restores the work timer and counter from before the credit.
     mutating func undoLastAway() -> [Effect] {
         guard lastAway?.undoable == true, let p = preCredit else { return [] }
-        (activeWork, dueAtWork, cycleCount, snoozesUsed) = p
+        (activeWork, dueAtWork, cycleCount, snoozesUsed) = (p.work, p.due, p.cycle, p.snoozes)
+        (sessionWork, sessionTarget) = (p.session, p.target)
         lastAway?.undoable = false
         preCredit = nil
-        return [.persist] + (isWorkPhase ? resumeWork() : [])
+        return [.record(.naturalBreakUndone(removesSession: p.endedSession)), .persist] + (isWorkPhase ? resumeWork() : [])
     }
 }
 

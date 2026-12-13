@@ -66,4 +66,45 @@ struct SchedulerSessionTests {
         let fx = h.advance(1800 + 601)
         #expect(sessions(fx) == [.record(.sessionEnded(duration: 1800, target: 1200))]) // the regular break waited for it (§6.6)
     }
+
+    @Test func undoAwayReversesStatsAndKeepsOneSession() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(600)
+        var day = DayStats()
+        func feed(_ fx: [Effect]) { for case .record(let e) in fx { day.apply(e) } }
+        h.advance(1, Activity(events: [.init(kind: .lock, mono: h.mono)])); h.advance(299)
+        feed(h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)])))
+        #expect(day.natural == 1 && day.sessions.count == 1)
+        feed(h.send(.undoLastAway))
+        #expect(day == DayStats()) // back to the pre-away counts and sessions
+        feed(h.advance(600)); feed(h.send(.startBreakNow)); feed(h.advance(21))
+        #expect(day.sessions == [Session(duration: 1200, target: 1200)])
+    }
+
+    @Test func undoAwayWithoutSessionLeavesSessionsAlone() {
+        var h = Harness(settings: .preset(.balanced))
+        var day = DayStats()
+        func feed(_ fx: [Effect]) { for case .record(let e) in fx { day.apply(e) } }
+        day.sessions = [Session(duration: 9, target: 9)]
+        h.advance(1, Activity(events: [.init(kind: .lock, mono: h.mono)])); h.advance(29)
+        feed(h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)]))) // no work: no session ended
+        feed(h.send(.undoLastAway))
+        #expect(day.natural == 0 && day.sessions == [Session(duration: 9, target: 9)])
+    }
+
+    @Test func creditAwayAtLaunchExposesEffects() {
+        let t = date("2026-12-14 10:00:00")
+        let snap = SchedulerSnapshot(stateTag: "working", activeWork: 600, dueAtWork: 1200, cycleCount: 0, snoozesUsed: 0,
+                                     breakInfo: nil, breakElapsed: nil, pausedUntil: nil, savedAt: t, sessionWork: 600, sessionTarget: 1200)
+        let s = Scheduler(settings: .preset(.balanced), calendar: berlin, now: TickInput(mono: 0, wall: t.addingTimeInterval(300)),
+                          launch: .creditAway(snap, away: 300))
+        #expect(s.launchEffects.contains(.record(.sessionEnded(duration: 600, target: 1200))))
+        #expect(s.launchEffects.contains(.record(.naturalBreak(.short, 300))))
+    }
+
+    @Test func plannedSkippedAfterCreditedBreakKeepsSessionEnd() {
+        // endPlannedBreak with no plannedOnBreak (a planned-kind break started by other means) must still return its effects
+        var s = Scheduler(settings: .preset(.balanced), calendar: berlin, now: TickInput(mono: 0, wall: date("2026-12-14 10:00:00")))
+        s.sessionWork = 100; s.sessionTarget = 1200
+        #expect(s.endPlannedBreak(.taken, total: 600).contains(.record(.sessionEnded(duration: 100, target: 1200))))
+    }
 }

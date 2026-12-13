@@ -96,6 +96,8 @@ public enum StatsEvent: Equatable, Sendable, Codable {
     case planned(UUID, PlannedOutcome)
     case sessionEnded(duration: TimeInterval, target: TimeInterval)
     case snoozed
+    /// Reverses a natural break (the menu's undo); `removesSession` when that credit also ended a session.
+    case naturalBreakUndone(removesSession: Bool)
 }
 
 public enum PlannedOutcome: Codable, Equatable, Sendable { case taken, autoCompleted, skipped }

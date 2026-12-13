@@ -270,8 +270,8 @@ extension Scheduler {
     /// From `finishBreak`: records the outcome and credits the regular cycle for a taken break.
     mutating func endPlannedBreak(_ outcome: BreakOutcome, total: TimeInterval) -> [Effect] {
         defer { plannedOnBreak = nil; plannedReason = suppressingPlanned(at: plannedWall) }
-        var fx: [Effect] = outcome.isCredited ? creditPlanned(total) : []
-        guard let id = plannedOnBreak else { return [] }
+        let fx: [Effect] = outcome.isCredited ? creditPlanned(total) : []
+        guard let id = plannedOnBreak else { return fx }
         return fx + [.record(.planned(id, outcome.isCredited ? .taken : .skipped))]
     }
 

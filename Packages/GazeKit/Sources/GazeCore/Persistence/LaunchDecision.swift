@@ -63,8 +63,7 @@ extension Scheduler {
         case .restore(let s): restore(s, wall: now.wall)
         case .creditAway(let s, let away):
             restore(s, wall: now.wall)
-            // shortcut: the natural-break stats record is dropped at launch; the app may record it from lastAway.
-            _ = endAway(away)
+            launchEffects = endAway(away)
             if isWorkPhase { state = .working } // no toast was shown, so let the first tick re-enter warning
         }
     }

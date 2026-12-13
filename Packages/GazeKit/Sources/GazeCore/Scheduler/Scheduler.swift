@@ -11,6 +11,8 @@ public struct Scheduler: Sendable {
     let calendar: Calendar
     var dueAtWork: TimeInterval // active-work seconds at which the next break is due
     var activeWork: TimeInterval = 0
+    /// Effects of crediting the downtime at launch (`.creditAway`); the app runs them once, before the first tick.
+    public internal(set) var launchEffects: [Effect] = []
     var sessionWork: TimeInterval = 0 // grows like activeWork; reset only where `.sessionEnded` is emitted (Decision 6)
     var sessionTarget: TimeInterval? // the work interval when the session's first work was counted
     var cycleCount = 0 // short breaks (taken or skipped) since the last long break
@@ -24,7 +26,8 @@ public struct Scheduler: Sendable {
     public var isAway: Bool { awayStart != nil }
     var awayConditions: Set<AwayEvent.Kind> = [] // start events (lock, sleep, ...) not yet ended
     var awayFloor: TimeInterval = -.infinity // away never starts before the last break ended (rule 13)
-    var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int)? // for undoLastAway
+    var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int,
+                    session: TimeInterval, target: TimeInterval?, endedSession: Bool)? // for undoLastAway
     // Smart Pause and hold-off (rules 4, 5): see Scheduler+SmartPause.swift
     var hardReasons: Set<PauseReason> = [] // as of the last tick
     var reasonsSeen = false // before the first tick, a call already on (at launch or restore) is not a call starting
