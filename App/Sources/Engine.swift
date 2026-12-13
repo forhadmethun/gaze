@@ -48,6 +48,18 @@ import os
     var warnLead: TimeInterval { settings.warnLead }
     #endif
 
+    static let focusFilterModeKey = "focusFilterMode"
+    /// Gaze was stopped by a Focus Filter, so ending the Focus starts it again. Kept in UserDefaults across relaunches.
+    var stoppedByFocus: Bool {
+        get { UserDefaults.standard.bool(forKey: "stoppedByFocus") }
+        set { UserDefaults.standard.set(newValue, forKey: "stoppedByFocus") }
+    }
+
+    /// The "Get status" intent's answer.
+    func statusText() -> String {
+        StatusLine.text(state: scheduler.state, secondsUntilDue: scheduler.secondsUntilDue, nextKind: scheduler.nextBreakKind, score: recorder.todayScore)
+    }
+
     /// Monotonic seconds from a fixed reference. ContinuousClock keeps counting through sleep, which away accounting needs.
     nonisolated static func mono() -> TimeInterval { MonoClock.now() }
 

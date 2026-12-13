@@ -14,6 +14,16 @@
 
 If either is missing, v2 still ships the feature; note it as unverified (see `docs/superpowers/spikes/2026-12-13-v2-focus-filter.md`).
 
+## Task 12: App Intents, Shortcuts and Focus Filter (owner)
+
+| Check | Build | Result |
+|---|---|---|
+| Shortcuts app lists all 8 actions: Take a Break, Snooze Break, Skip Next Break, Pause Gaze, Resume Gaze, Start Gaze, Stop Gaze, Get Gaze Status | Release `/Applications/Gaze.app` | |
+| "Hey Siri, Gaze status" (or the Spotlight action) answers "<state> · next break in <m> min · score <n or —>" | Release | |
+| Focus Filter mode "Pause Gaze" while a Focus is on: menu bar shows "Focus"; ending the Focus clears it | Release | |
+| Focus Filter mode "Stop Gaze": Gaze stops; ending the Focus starts it again | Release | |
+| Quit and relaunch Gaze during a "Pause Gaze" Focus: menu bar still shows "Focus" | Release | |
+
 ## Task 4: Reminders (owner)
 
 | Check | Build | Result |

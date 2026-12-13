@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 fullscreen,
                                 DeepFocusSignal(enabled: { sp().deepFocus }, apps: { sp().deepFocusApps },
                                                 fullscreenBundleID: { [weak fullscreen] in fullscreen?.fullscreenBundleID }),
-                                presenting,
+                                presenting, FocusFilterSignal.shared,
                             ]), presenting: presenting, runner: runner)
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine
@@ -49,6 +49,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.refresh()
         self.engine = engine
         IntentBridge.engine = engine
+        // A relaunch during a "pause" Focus keeps pausing; the system may not call the filter again.
+        FocusFilterSignal.shared.pauses = UserDefaults.standard.string(forKey: Engine.focusFilterModeKey) == FocusMode.pause.rawValue
         self.statusItem = statusItem
         self.hotKey = hotKey
         SettingsWindowController.shared.engine = engine
