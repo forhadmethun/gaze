@@ -16,6 +16,7 @@ public struct QuickLookModel {
     public var subtitle: String
     public var snoozeOptions: [TimeInterval]
     public var lastAway: AwayRecord?
+    public var nextPlanned: String?
     public var safeMode: Bool
     public var actions: QuickLookActions
 
@@ -36,6 +37,7 @@ public struct QuickLookModel {
         }
         self.snoozeOptions = snoozeOptions
         lastAway = s.lastAway
+        nextPlanned = s.nextPlanned.flatMap { Calendar.autoupdatingCurrent.isDate($0.start, inSameDayAs: now) ? "Next planned: \($0.name) \($0.start.formatted(date: .omitted, time: .shortened))" : nil }
         safeMode = s.state == .safeMode
         self.actions = actions
     }
@@ -64,6 +66,7 @@ public struct QuickLookView: View {
             }
             ProgressRing(progress: model.ringProgress, label: model.title)
             Text(model.subtitle).font(.subheadline).foregroundStyle(.secondary)
+            if let planned = model.nextPlanned { Text(planned).font(.subheadline).foregroundStyle(.secondary) }
 
             Grid(horizontalSpacing: Tokens.space[1], verticalSpacing: Tokens.space[1]) {
                 GridRow {

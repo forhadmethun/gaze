@@ -23,3 +23,11 @@ If either is missing, v2 still ships the feature; note it as unverified (see `do
 | A reminder never appears over a break panel (sticky cards return after the break) | Release | |
 | Reminders are not visible in a QuickTime screen recording | Release | |
 | The card is centred under the menu bar (live run: window was a few pt narrower than the pre-layout size, so centring may be off by about 10 pt) | Release | |
+
+## Task 6: Planned breaks UI (owner)
+
+| Check | Build | Result |
+|---|---|---|
+| Sleep the Mac across a planned break's start, wake inside the window: one prompt (Start now / Snooze 5 / Skip today), no break panel without warning | Release | |
+| Settings, Planned Breaks: Weekdays / Weekends / Every day presets set the weekday chips; chips toggle singly | Release | |
+| A break starting 23:30 for 60 min shows the "Ends after midnight" badge and still runs | Release | |

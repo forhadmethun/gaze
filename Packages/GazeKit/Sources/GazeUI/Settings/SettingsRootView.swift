@@ -34,7 +34,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// v2 pages: listed, not selectable (owner call, spec §9).
-    var comingInV2: Bool { [.plannedBreaks, .automation, .stats].contains(self) }
+    var comingInV2: Bool { [.automation, .stats].contains(self) }
 }
 
 /// The Settings window content: sidebar, the page, and the live preview on the right (spec §9).
@@ -94,7 +94,8 @@ public struct SettingsRootView: View {
         case .appearance: AppearancePage(model: model)
         case .about: AboutPage(model: model)
         case .reminders: RemindersPage(model: model)
-        case .plannedBreaks, .automation, .stats: EmptyView() // not selectable
+        case .plannedBreaks: PlannedBreaksPage(model: model)
+        case .automation, .stats: EmptyView() // not selectable
         }
     }
 }

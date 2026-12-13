@@ -4,14 +4,16 @@ import SwiftUI
 
 /// What the toast panel shows: the full heads-up card, the compact pill, or the amber overtime pill.
 public enum ToastMode: Equatable, Sendable {
-    case hidden, full, compact, overtime(minutes: Int)
+    case hidden, full, compact, overtime(minutes: Int), plannedPrompt(PlannedPrompt)
 
     /// The compact pill returns at T−15 s (spec §9).
     public static let compactFrom = 15
 
     /// Derived from the scheduler state each run, so a missed `showToast` still shows the warning.
     /// `fullShowing`: the 10 s card is up. `autoHidden`: the card already timed out in this warning.
-    public static func derive(state: SchedulerState, fullShowing: Bool, autoHidden: Bool, overtime: Int?) -> ToastMode {
+    public static func derive(state: SchedulerState, fullShowing: Bool, autoHidden: Bool, overtime: Int?,
+                              plannedPrompt: PlannedPrompt? = nil) -> ToastMode {
+        if let plannedPrompt { return .plannedPrompt(plannedPrompt) } // an open prompt outranks every other mode
         let left: Int
         switch state {
         case .warning(let n), .countdown(let n): left = n
@@ -34,6 +36,9 @@ public enum ToastMode: Equatable, Sendable {
     public var canSnooze = true
     public var onStartNow: () -> Void = {}
     public var onSnooze: (TimeInterval) -> Void = { _ in }
+    public var onPromptStart: (UUID) -> Void = { _ in }
+    public var onPromptSnooze: (UUID) -> Void = { _ in }
+    public var onPromptSkip: (UUID) -> Void = { _ in }
     public init() {}
 }
 
@@ -61,6 +66,17 @@ public struct ToastView: View {
         "\(kindName(kind)) break in \(secondsLeft) second\(secondsLeft == 1 ? "" : "s")"
     }
 
+    public static let promptButtons = ["Start now", "Snooze 5", "Skip today"]
+
+    private static func minutesLeft(_ p: PlannedPrompt) -> Int { max(1, Int((p.remaining / 60).rounded())) }
+
+    public static func promptTitle(_ p: PlannedPrompt) -> String { "\(p.name) — \(minutesLeft(p)) min left" }
+
+    public static func promptAnnouncement(_ p: PlannedPrompt) -> String {
+        let m = minutesLeft(p)
+        return "\(p.name). \(m) minute\(m == 1 ? "" : "s") left. Start now, snooze 5 minutes, or skip today."
+    }
+
     private var clock: String { String(format: "%d:%02d", model.secondsLeft / 60, model.secondsLeft % 60) }
     private var progress: Double { model.warnLead > 0 ? min(1, Double(model.secondsLeft) / model.warnLead) : 0 }
 
@@ -70,6 +86,7 @@ public struct ToastView: View {
         case .full: full
         case .compact: compact
         case .overtime(let m): overtime(m)
+        case .plannedPrompt(let p): prompt(p)
         }
     }
 
@@ -104,6 +121,31 @@ public struct ToastView: View {
         .padding(Tokens.space[3])
         .frame(width: 360, alignment: .leading)
         .glassSurface()
+    }
+
+    private func prompt(_ p: PlannedPrompt) -> some View {
+        let actions: [() -> Void] = [{ model.onPromptStart(p.id) }, { model.onPromptSnooze(p.id) }, { model.onPromptSkip(p.id) }]
+        return VStack(alignment: .leading, spacing: Tokens.space[3]) {
+            HStack(spacing: Tokens.space[3]) {
+                Image(systemName: p.symbol).font(.system(size: 22)).frame(width: 36).accessibilityHidden(true)
+                Text(Self.promptTitle(p)).font(.system(size: 15, weight: .semibold, design: .rounded))
+            }
+            HStack(spacing: Tokens.space[1]) {
+                Spacer()
+                ForEach(Array(Self.promptButtons.enumerated()), id: \.offset) { i, label in
+                    Button(action: actions[i]) {
+                        Text(label).padding(.horizontal, Tokens.space[2]).frame(minHeight: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).glassSurface(radius: Tokens.controlRadius)
+                }
+            }
+            .font(.system(size: 13, weight: .medium))
+        }
+        .padding(Tokens.space[3])
+        .frame(width: 360, alignment: .leading)
+        .glassSurface()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Self.promptAnnouncement(p))
     }
 
     private var compact: some View {

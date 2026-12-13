@@ -62,7 +62,8 @@ import os
         self.presenting = presenting
         self.runner = runner
         uncleanExits = exits
-        scheduler = Scheduler(settings: settings, calendar: .autoupdatingCurrent, now: now, launch: decision) // follows time-zone changes (spec §6.12)
+        scheduler = Scheduler(settings: settings, calendar: .autoupdatingCurrent, now: now, launch: decision,
+                              plannedResolved: stored?.snapshot.plannedResolved ?? [:]) // follows time-zone changes (spec §6.12)
         save(cleanExit: false)
     }
 
@@ -174,10 +175,12 @@ import os
 
     /// App Nap drifts timers by minutes, so hold an activity whenever a break can come (spec §10).
     private func updateNapGuard() {
-        let idle = switch scheduler.state {
+        var idle = switch scheduler.state {
         case .stopped, .paused, .outsideOfficeHours, .safeMode: true
         default: false
         }
+        // Spec §10: a planned break under 5 min away keeps the activity in any state (it also runs outside office hours).
+        if idle, let next = scheduler.nextPlanned, next.start.timeIntervalSinceNow < 300 { idle = false }
         if !idle, napGuard == nil {
             napGuard = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Break timer")
         } else if idle, let g = napGuard {
