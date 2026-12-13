@@ -1,5 +1,67 @@
 # v1 acceptance checklist
 
+## How to run
+
+- Release: `make release` builds and copies to `/Applications/Gaze.app` (owner runs it; the agent never installs). Run every Spec §12 line below on that build.
+- Debug ("Gaze Dev", bundle `dev.gaze.Gaze.debug`, support dir `~/Library/Application Support/dev.gaze.Gaze.debug/`): `make run`. URL helpers: `open -g "gaze-dev://break?seconds=N"`, `gaze-dev://emergency`, `gaze-dev://status`, `gaze-dev://debug/short?on=1`. Release uses `gaze://`.
+- Emergency chord: hold ⌃⌥⌘⎋ for 3 s. Also the 44x44 pt corner long-press (5 s) and `gaze://emergency`.
+- Per-task sections further down hold the detailed steps; the lines below cross-reference them.
+
+## Automated results (agent, Debug build, 2026-12-13)
+
+- `make test`: PASS, 230 tests in 19 suites, 0 failures (GazeKit: GazeCore, GazeSignals, GazeUI).
+- Resource check (Debug build; Release should be lower). Targets: work under 1% CPU and under 80 MB; break under 15% CPU.
+
+| Check | Result | Target | Verdict |
+|---|---|---|---|
+| Working, 60 s, 2 s samples | avg CPU 0.07% | < 1% | PASS |
+| Working, max RSS | 90.4 MB | < 80 MB | MISS (Debug; re-check on Release) |
+| Animated aurora break (40 s break, 30 s sampled), avg CPU | 14.71% (max 16.6%) | < 15% | PASS, marginal |
+| Break, max RSS | 103.7 MB | n/a | info |
+
+Owner: repeat the resource check on the Release build in Activity Monitor and record it here: `Release work CPU/RSS: ____  Release break CPU: ____`
+
+## Spec §12 checklist (owner, Release in /Applications)
+
+Result column: PASS / FAIL / notes. Blank = not yet run.
+
+### Detection
+
+| Line | Result | Detail |
+|---|---|---|
+| Zoom/Meet call | | Task 13 |
+| YouTube in Safari, front and background | | Task 14 |
+| YouTube in Chrome, front and background | | Task 14 |
+| Fullscreen game on a notched display | | Task 14 |
+| OBS recording | | |
+| Keynote play | | Task 14 (fullscreen) |
+| Talon/dictation ignored | | Task 13 |
+| `caffeinate -d` running | PASS (automated: live Debug run, `caffeinate -d` did not defer a break, Task 14 report) | Task 14 |
+
+### Safety
+
+| Line | Result | Detail |
+|---|---|---|
+| Emergency chord while another app is active | | Task 10 (d) |
+| Corner long-press while another app is active | | Task 10 (e) |
+| Emergency via URL | PASS (automated: `gaze-dev://emergency` ended a break, Task 10 and Task 21 runs) | |
+| Force Quit during a break (must not re-show) | | |
+| Mac locked mid-break | | Task 11 |
+| Sleep mid-break | | Task 11 |
+
+### Lifecycle
+
+| Line | Result | Detail |
+|---|---|---|
+| Open from Finder while already running | | |
+| Login launch | | Task 19 |
+| Toggle Launch at login | | Task 19 |
+| Logout | | Task 19 |
+| `killall Gaze` while working (must not trigger safe mode) | | |
+| Debug and Release running side by side | | Task 19 |
+| SIGTERM clean exit | PASS (automated: Task 10 report) | |
+
+
 ## Spikes (owner)
 
 `S=/private/tmp/claude-501/s/756537233905/scratchpad`
