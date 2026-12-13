@@ -60,12 +60,16 @@ import os
         if let until = toastFullUntil, now >= until { toastFullUntil = nil; toastAutoHidden = true }
         if let o = overtime, now >= o.until { overtime = nil }
         let m = toast.model
-        m.mode = ToastMode.derive(state: state, fullShowing: toastFullUntil != nil, autoHidden: toastAutoHidden, overtime: overtime?.minutes)
-        if case .warning(let n) = state { m.secondsLeft = n } else if case .countdown(let n) = state { m.secondsLeft = n }
-        m.kind = kind
-        m.warnLead = engine.warnLead
-        m.snoozeOptions = engine.settings.snoozeOptions
-        m.canSnooze = engine.scheduler.snoozesRemaining > 0
+        // Assign only on change: every @Observable write invalidates the view, and this runs once a second.
+        func set<T: Equatable>(_ key: ReferenceWritableKeyPath<ToastModel, T>, _ value: T) { if m[keyPath: key] != value { m[keyPath: key] = value } }
+        let mode = ToastMode.derive(state: state, fullShowing: toastFullUntil != nil, autoHidden: toastAutoHidden, overtime: overtime?.minutes)
+        if case .overtime = mode {} else { overtime = nil } // a state change (break, hard reason) drops the nudge for good
+        set(\.mode, mode)
+        if case .warning(let n) = state { set(\.secondsLeft, n) } else if case .countdown(let n) = state { set(\.secondsLeft, n) }
+        set(\.kind, kind)
+        set(\.warnLead, engine.warnLead)
+        set(\.snoozeOptions, engine.settings.snoozeOptions)
+        set(\.canSnooze, engine.scheduler.snoozesRemaining > 0)
         toast.refresh()
         switch state {
         case .countdown(let n): cursor.show(kind: kind, count: n)

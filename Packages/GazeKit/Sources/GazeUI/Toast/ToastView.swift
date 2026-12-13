@@ -15,7 +15,9 @@ public enum ToastMode: Equatable, Sendable {
         let left: Int
         switch state {
         case .warning(let n), .countdown(let n): left = n
-        default: return overtime.map { .overtime(minutes: $0) } ?? .hidden
+        // The overtime pill: only while deferred, never with a hard reason (no pill during a call or a share).
+        case .deferred(let reasons) where !reasons.contains(where: \.isHard): return overtime.map { .overtime(minutes: $0) } ?? .hidden
+        default: return .hidden
         }
         if fullShowing { return .full }
         return !autoHidden || left <= compactFrom ? .compact : .hidden

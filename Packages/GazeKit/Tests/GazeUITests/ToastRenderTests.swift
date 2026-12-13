@@ -26,7 +26,13 @@ import Testing
     @Test func modeFollowsSchedulerState() {
         // Not in a warning: hidden, or the overtime pill.
         #expect(ToastMode.derive(state: .working, fullShowing: true, autoHidden: false, overtime: nil) == .hidden)
-        #expect(ToastMode.derive(state: .deferred([]), fullShowing: false, autoHidden: false, overtime: 10) == .overtime(minutes: 10))
+        #expect(ToastMode.derive(state: .deferred([.fullscreen(app: "Safari")]), fullShowing: false, autoHidden: false, overtime: 10)
+                == .overtime(minutes: 10))
+        // Overtime pill only while deferred, and never with a hard reason (spec §9.3).
+        #expect(ToastMode.derive(state: .working, fullShowing: false, autoHidden: false, overtime: 10) == .hidden)
+        #expect(ToastMode.derive(state: .paused(until: nil), fullShowing: false, autoHidden: false, overtime: 10) == .hidden)
+        #expect(ToastMode.derive(state: .deferred([.video(app: "TV"), .meeting(app: "Zoom")]), fullShowing: false,
+                                 autoHidden: false, overtime: 10) == .hidden)
         // The 10 s card, then nothing until T−15, then the compact pill.
         #expect(ToastMode.derive(state: .warning(secondsLeft: 55), fullShowing: true, autoHidden: false, overtime: nil) == .full)
         #expect(ToastMode.derive(state: .warning(secondsLeft: 40), fullShowing: false, autoHidden: true, overtime: nil) == .hidden)

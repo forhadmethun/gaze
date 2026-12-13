@@ -21,7 +21,11 @@ import GazeUI
 @MainActor final class ToastPanelController {
     let model = ToastModel()
     private lazy var hosting = FirstMouseHostingView(rootView: ToastView(model: model))
-    private lazy var panel = makeOverlayPanel(content: hosting)
+    private lazy var panel: NSPanel = {
+        let p = makeOverlayPanel(content: hosting)
+        p.acceptsMouseMovedEvents = true // the cursor pill's local monitor sees moves over the toast
+        return p
+    }()
     private var shownMode: ToastMode = .hidden
 
     /// Call after changing `model`. Re-sizes and re-places only when the mode changes; the countdown updates itself.
