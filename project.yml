@@ -40,6 +40,8 @@ targets:
           PRODUCT_BUNDLE_IDENTIFIER: dev.gaze.Gaze.debug
           PRODUCT_NAME: Gaze Dev
           GAZE_URL_SCHEME: gaze-dev
+          # A self-signed identity has no Team ID; dyld then refuses Xcode's separate debug dylib.
+          ENABLE_DEBUG_DYLIB: NO
         Release:
           PRODUCT_BUNDLE_IDENTIFIER: dev.gaze.Gaze
           PRODUCT_NAME: Gaze
