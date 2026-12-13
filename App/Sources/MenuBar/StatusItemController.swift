@@ -10,6 +10,7 @@ import GazeCore
     private var lastTitle: String??
     private var lastStyle: MenuBarStyle?
     private var lastProgress = -1.0
+    private var lastSafe = false
 
     private static let font: NSFont = {
         let rounded = NSFont.systemFont(ofSize: 12).fontDescriptor.withDesign(.rounded) ?? NSFont.systemFont(ofSize: 12).fontDescriptor
@@ -19,11 +20,15 @@ import GazeCore
         ]]])
         return NSFont(descriptor: digits, size: 12) ?? .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
     }()
-    private static let eye: NSImage? = {
-        let image = NSImage(systemSymbolName: "eye", accessibilityDescription: "Gaze")
+    private static let eye = symbol("eye", "Gaze")
+    /// Safe mode: breaks are off after a crash, so even the icon-only style must show it.
+    private static let warning = symbol("exclamationmark.triangle", "Gaze, safe mode")
+
+    private static func symbol(_ name: String, _ label: String) -> NSImage? {
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: label)
         image?.isTemplate = true
         return image
-    }()
+    }
 
     init(engine: Engine, openSettings: @escaping () -> Void) {
         self.engine = engine
@@ -33,7 +38,7 @@ import GazeCore
     func refresh() {
         let settings = engine.settings
         guard !settings.hideMenuBarIcon else {
-            if let item { NSStatusBar.system.removeStatusItem(item); self.item = nil; lastTitle = nil; lastStyle = nil }
+            if let item { NSStatusBar.system.removeStatusItem(item); self.item = nil; lastTitle = nil; lastStyle = nil; lastSafe = false }
             return
         }
         let button = ensureItem()
@@ -42,21 +47,23 @@ import GazeCore
         // shortcut: "since last break" uses active work, which a skipped break also resets; track credited breaks if that matters.
         let title = MenuBarFormatter.title(state: s.state, secondsUntilDue: s.secondsUntilDue, secondsSinceBreak: s.activeWorkSeconds,
                                            nextKind: s.nextBreakKind, mode: settings.menuBarMode, style: style)
-        if style == .progressRing {
+        let safe = s.state == .safeMode
+        if style == .progressRing && !safe {
             let p = MenuBarFormatter.progress(secondsUntilDue: s.secondsUntilDue, interval: engine.workInterval)
-            if lastStyle != style || abs(p - lastProgress) >= 0.01 { button.image = Self.ring(p); lastProgress = p }
-        } else if lastStyle != style || lastTitle != .some(title) {
+            if lastStyle != style || lastSafe || abs(p - lastProgress) >= 0.01 { button.image = Self.ring(p); lastProgress = p }
+        } else if lastStyle != style || lastTitle != .some(title) || lastSafe != safe {
             // .text has no icon, unless there is no text either: the item must never be empty.
-            button.image = style == .text && title != nil ? nil : Self.eye
+            button.image = style == .text && title != nil ? nil : safe ? Self.warning : Self.eye
         }
         // A style change alone (icon+text to text) changes the leading space, so rebuild then too.
-        if lastStyle != style || lastTitle != .some(title) {
+        if lastStyle != style || lastTitle != .some(title) || lastSafe != safe {
             button.attributedTitle = NSAttributedString(string: title.map { button.image == nil ? $0 : " " + $0 } ?? "",
                                                         attributes: [.font: Self.font])
             button.setAccessibilityLabel(title.map { "Gaze, \($0)" } ?? "Gaze")
             lastTitle = .some(title)
         }
         lastStyle = style
+        lastSafe = safe
         popover.refresh()
     }
 
@@ -92,7 +99,8 @@ import GazeCore
         let snooze = NSMenu()
         for s in engine.settings.snoozeOptions { snooze.addItem(ClosureMenuItem("\(Int(s / 60)) min") { [engine] in engine.send(.snooze(s)) }) }
         menu.addItem(ClosureMenuItem("Snooze", submenu: snooze))
-        menu.addItem(ClosureMenuItem("Skip") { [engine] in engine.send(.skip) })
+        // Outside a break this skips the next one; nil action greys the item out (Hardcore, paused, stopped...).
+        menu.addItem(ClosureMenuItem("Skip", action: engine.scheduler.skipAvailable ? { [engine] in engine.send(.skip) } : nil))
         menu.addItem(ClosureMenuItem("Pause", submenu: Self.pauseMenu(engine)))
         menu.addItem(Self.presentingItem(engine))
         return menu

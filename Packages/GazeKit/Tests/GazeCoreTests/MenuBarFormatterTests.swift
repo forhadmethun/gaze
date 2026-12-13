@@ -38,8 +38,12 @@ struct MenuBarFormatterTests {
 
     @Test func iconOnlyStates() {
         #expect(title(.outsideOfficeHours, due: 500) == nil)
-        #expect(title(.safeMode, due: 500) == nil)
         #expect(title(.stopped, due: 500) == nil)
+    }
+
+    @Test func safeModeShowsTextExceptIconStyle() {
+        for style in [MenuBarStyle.text, .iconAndText, .progressRing] { #expect(title(.safeMode, due: 500, style: style) == "Safe mode") }
+        #expect(title(.safeMode, due: 500, style: .icon) == nil)
     }
 
     @Test func iconStyleIsAlwaysNil() {

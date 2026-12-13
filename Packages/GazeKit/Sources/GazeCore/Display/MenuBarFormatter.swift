@@ -7,7 +7,9 @@ public enum MenuBarFormatter {
                              mode: MenuBarMode, style: MenuBarStyle, now: Date = .now) -> String? {
         guard style != .icon else { return nil }
         switch state {
-        case .stopped, .outsideOfficeHours, .safeMode:
+        case .safeMode:
+            return "Safe mode" // must be visible: breaks are off after a crash
+        case .stopped, .outsideOfficeHours:
             return nil
         case .deferred(let reasons):
             // Sets have no order: hard reasons first, then by label, so the title doesn't flip between ticks.
