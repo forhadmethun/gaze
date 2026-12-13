@@ -5,6 +5,7 @@ import Foundation
 public func siteDomain(fromURL: String) -> String? {
     guard let c = URLComponents(string: fromURL), let scheme = c.scheme?.lowercased(), scheme == "http" || scheme == "https",
           var host = c.host?.lowercased(), !host.isEmpty else { return nil }
+    if host.hasSuffix(".") { host.removeLast() }
     if host.hasPrefix("www.") { host.removeFirst(4) }
     let isIPv4 = host.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { !$0.isEmpty && $0.allSatisfy(\.isNumber) }
     guard !host.isEmpty, host != "localhost", !host.contains(":"), !isIPv4 else { return nil }
@@ -24,7 +25,8 @@ private let safariFamily: Set = ["com.apple.Safari", "com.apple.SafariTechnology
 public func websiteScript(forBundleID id: String) -> String? {
     guard supportedBrowsers.contains(where: { $0.id == id }) else { return nil }
     let target = safariFamily.contains(id) ? "URL of front document" : "URL of active tab of front window"
-    return #"tell application id "\#(id)" to get \#(target)"#
+    // The event gives up after 2 s (error -1712) instead of waiting out the 120 s default on a hung browser or open TCC prompt.
+    return "with timeout of 2 seconds\ntell application id \"\(id)\" to get \(target)\nend timeout"
 }
 
 public let websitePollInterval: TimeInterval = 5
@@ -42,4 +44,38 @@ public func websitePollOutcome(url: String?, errorCode: Int?) -> WebsitePollOutc
     if errorCode == -1743 { return .needsPermission }
     guard errorCode == nil, let url, let d = siteDomain(fromURL: url) else { return .noDomain }
     return .domain(d)
+}
+
+/// The tracker's decisions as a pure state machine on a monotonic clock. The app wrapper only runs the scripts.
+public struct WebsitePollState: Sendable {
+    public private(set) var needsPermission: Set<String> = []
+    private var site: (browser: String, domain: String)?
+    private var inFlight = false
+    private var lastPoll = -TimeInterval.infinity
+    private var lastCompleted = -TimeInterval.infinity
+    public init() {}
+
+    /// `poll`: start a script for `frontmost` now. `site`: the domain to credit this tick (nil when unknown, stale or another browser).
+    public mutating func tick(frontmost: String?, enabled: Set<String>, now: TimeInterval) -> (poll: Bool, site: (browser: String, domain: String)?) {
+        guard let frontmost, enabled.contains(frontmost) else { site = nil; return (false, nil) }
+        if site?.browser != frontmost || now - lastCompleted > 2 * websitePollInterval { site = nil }
+        let poll = shouldPollWebsite(frontmost: frontmost, enabled: enabled, inFlight: inFlight, sinceLast: now - lastPoll)
+        if poll { inFlight = true; lastPoll = now }
+        return (poll, site)
+    }
+
+    /// A late result (past the 2 s budget) is dropped and forgets the domain.
+    public mutating func finish(_ outcome: WebsitePollOutcome, browser: String, late: Bool, now: TimeInterval) {
+        inFlight = false
+        if late { site = nil; return }
+        lastCompleted = now
+        switch outcome {
+        case .domain(let d): needsPermission.remove(browser); site = (browser, d)
+        case .noDomain: needsPermission.remove(browser); site = nil
+        case .needsPermission: needsPermission.insert(browser); site = nil
+        }
+    }
+
+    /// Stats turned off: forget the domain and permission flags.
+    public mutating func reset() { site = nil; needsPermission = [] }
 }

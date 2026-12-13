@@ -110,13 +110,14 @@ struct WebsiteStatsTests {
         #expect(siteDomain(fromURL: "about:blank") == nil)
         #expect(siteDomain(fromURL: "https://localhost:3000") == nil)
         #expect(siteDomain(fromURL: "https://www.www.a.com") == "www.a.com")
+        #expect(siteDomain(fromURL: "https://Example.com./x") == "example.com")
         #expect(siteDomain(fromURL: "") == nil)
         #expect(siteDomain(fromURL: "https://") == nil)
     }
 
     @Test func scriptPerBrowser() {
-        #expect(websiteScript(forBundleID: "com.apple.Safari") == #"tell application id "com.apple.Safari" to get URL of front document"#)
-        #expect(websiteScript(forBundleID: "com.google.Chrome") == #"tell application id "com.google.Chrome" to get URL of active tab of front window"#)
+        #expect(websiteScript(forBundleID: "com.apple.Safari") == "with timeout of 2 seconds\ntell application id \"com.apple.Safari\" to get URL of front document\nend timeout")
+        #expect(websiteScript(forBundleID: "com.google.Chrome") == "with timeout of 2 seconds\ntell application id \"com.google.Chrome\" to get URL of active tab of front window\nend timeout")
         #expect(websiteScript(forBundleID: "org.mozilla.firefox") == nil)
         #expect(supportedBrowsers.count == 8)
     }
@@ -138,5 +139,57 @@ struct WebsiteStatsTests {
         #expect(websitePollOutcome(url: nil, errorCode: -1728) == .noDomain)
         #expect(websitePollOutcome(url: nil, errorCode: -1743) == .needsPermission)
         #expect(websitePollOutcome(url: nil, errorCode: -1) == .noDomain)
+        #expect(websitePollOutcome(url: nil, errorCode: -1712) == .noDomain) // Apple Event timed out: not a permission problem
+    }
+
+    private let safari = "com.apple.Safari", chrome = "com.google.Chrome"
+
+    @Test func stateMachinePollsOnceAndCredits() {
+        var s = WebsitePollState()
+        let on: Set<String> = [safari]
+        #expect(s.tick(frontmost: safari, enabled: on, now: 100).poll)
+        #expect(!s.tick(frontmost: safari, enabled: on, now: 105).poll) // in flight
+        s.finish(.domain("a.com"), browser: safari, late: false, now: 101)
+        #expect(s.tick(frontmost: safari, enabled: on, now: 102).site?.domain == "a.com")
+        #expect(s.tick(frontmost: safari, enabled: on, now: 106).poll)
+    }
+
+    @Test func lateResultDropsAndClears() {
+        var s = WebsitePollState()
+        let on: Set<String> = [safari]
+        _ = s.tick(frontmost: safari, enabled: on, now: 0); s.finish(.domain("a.com"), browser: safari, late: false, now: 0.1)
+        #expect(s.tick(frontmost: safari, enabled: on, now: 5).poll)
+        s.finish(.domain("b.com"), browser: safari, late: true, now: 9)
+        #expect(s.tick(frontmost: safari, enabled: on, now: 9.5).site == nil)
+    }
+
+    @Test func staleDomainIsNotCredited() {
+        var s = WebsitePollState()
+        let on: Set<String> = [safari]
+        _ = s.tick(frontmost: safari, enabled: on, now: 0); s.finish(.domain("a.com"), browser: safari, late: false, now: 0.1)
+        #expect(s.tick(frontmost: safari, enabled: on, now: 5).poll) // hangs: never finishes
+        #expect(s.tick(frontmost: safari, enabled: on, now: 9).site?.domain == "a.com")
+        #expect(s.tick(frontmost: safari, enabled: on, now: 11).site == nil) // older than 2 x 5 s
+    }
+
+    @Test func browserSwitchNeverCreditsTheOther() {
+        var s = WebsitePollState()
+        let on: Set<String> = [safari, chrome]
+        _ = s.tick(frontmost: safari, enabled: on, now: 0); s.finish(.domain("a.com"), browser: safari, late: false, now: 0.1)
+        #expect(s.tick(frontmost: chrome, enabled: on, now: 1).site == nil)
+        _ = s.tick(frontmost: chrome, enabled: on, now: 6) // chrome poll in flight
+        s.finish(.domain("a.com"), browser: safari, late: false, now: 6.1) // a stale Safari result arrives
+        #expect(s.tick(frontmost: chrome, enabled: on, now: 6.2).site == nil)
+        #expect(s.tick(frontmost: nil, enabled: on, now: 7).site == nil)
+    }
+
+    @Test func permissionFlagSetClearedAndReset() {
+        var s = WebsitePollState()
+        let on: Set<String> = [safari]
+        _ = s.tick(frontmost: safari, enabled: on, now: 0); s.finish(.needsPermission, browser: safari, late: false, now: 0.1)
+        #expect(s.needsPermission == [safari] && s.tick(frontmost: safari, enabled: on, now: 1).site == nil)
+        s.reset(); #expect(s.needsPermission.isEmpty)
+        _ = s.tick(frontmost: safari, enabled: on, now: 10); s.finish(.domain("a.com"), browser: safari, late: false, now: 10.1)
+        s.reset(); #expect(s.tick(frontmost: safari, enabled: [], now: 11).site == nil)
     }
 }

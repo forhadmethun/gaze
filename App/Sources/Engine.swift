@@ -135,7 +135,8 @@ import os
         let now = Self.mono(), delta = reminderDelta(gap: now - lastStatsMono)
         lastStatsMono = now
         recorder.ongoing = scheduler.ongoingSession
-        let site = settings.stats.enabled ? websites.tick(frontmost: appUsage.frontmost, enabled: settings.stats.websiteBrowsers, mono: now) : nil
+        let site: (browser: String, domain: String)?
+        if settings.stats.enabled { site = websites.tick(frontmost: appUsage.frontmost, enabled: settings.stats.websiteBrowsers, mono: now) } else { websites.reset(); site = nil }
         recorder.tick(delta: delta, state: scheduler.state, away: scheduler.isAway, frontmostApp: appUsage.frontmost, site: site, wall: Date())
     }
 
