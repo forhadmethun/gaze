@@ -10,7 +10,15 @@ import UniformTypeIdentifiers
 /// The Settings window: an own `NSWindow` (not a SwiftUI `Settings` scene), 880×600, reused while open.
 @MainActor final class SettingsWindowController: NSObject, NSWindowDelegate {
     static let shared = SettingsWindowController()
-    weak var engine: Engine?
+    weak var engine: Engine? {
+        didSet {
+            engine?.onSettingsChanged = { [weak self] in
+                guard let self, let model, window?.isVisible == true, let engine = self.engine else { return }
+                model.flush() // an edit still in the debounce commits first, so it isn't lost
+                model.reset(to: engine.settings)
+            }
+        }
+    }
     private var window: NSWindow?
     private var model: SettingsModel?
     private let log = Logger(category: "settings")

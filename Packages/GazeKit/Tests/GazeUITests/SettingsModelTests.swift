@@ -51,6 +51,17 @@ import Testing
         #expect(commits == 0 && m.settings == .preset(.wellness))
     }
 
+    @Test func externalChangeThenEditDoesNotRevertIt() {
+        var commits: [GazeSettings] = []
+        let m = model { commits.append($0) }
+        var external = m.settings // e.g. onboarding picked a preset and finished
+        external.applyPreset(.eyeCare); external.onboardingDone = true
+        m.reset(to: external)
+        m.settings.maxSnoozes = 7
+        m.flush()
+        #expect(commits.count == 1 && commits[0].preset == .eyeCare && commits[0].onboardingDone && commits[0].maxSnoozes == 7)
+    }
+
     @Test func flushCommitsAPendingEditNow() {
         var commits: [GazeSettings] = []
         let m = model { commits.append($0) }

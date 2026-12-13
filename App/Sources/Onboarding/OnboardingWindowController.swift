@@ -46,10 +46,10 @@ import SwiftUI
     }
 
     func windowWillClose(_ notification: Notification) {
+        window = nil // a fresh view next time, back on card 1
         guard let engine, !engine.settings.onboardingDone else { return }
         var s = engine.settings
         s.onboardingDone = true
         engine.update(settings: s)
-        window = nil // a fresh view next time, back on page 1
     }
 }

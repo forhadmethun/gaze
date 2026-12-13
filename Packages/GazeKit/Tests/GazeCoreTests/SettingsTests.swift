@@ -177,3 +177,10 @@ import Testing
     for n in ["b.aiff", "a.aiff"] { FileManager.default.createFile(atPath: dir.appending(path: n).path, contents: Data()) }
     #expect(SoundPolicy.systemSoundNames(directory: dir) == ["a", "b"])
 }
+
+@Test func applyPresetSetsOnlyTheFourValuesAndId() {
+    var s = GazeSettings(); s.onboardingDone = true; s.maxSnoozes = 7
+    s.applyPreset(.eyeCare)
+    #expect(s.workInterval == 900 && s.shortBreak == 15 && s.longBreak == 180 && s.longEvery == 4 && s.preset == .eyeCare)
+    #expect(s.onboardingDone && s.maxSnoozes == 7)
+}

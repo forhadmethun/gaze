@@ -32,9 +32,15 @@ public struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             HStack {
                 Button("Back") { go(-1) }
-                    .keyboardShortcut(.leftArrow, modifiers: [])
                     .opacity(page == 0 ? 0 : 1).disabled(page == 0)
                     .accessibilityLabel("Back")
+                    .background { // one shortcut per button: arrows live on hidden buttons
+                        Group {
+                            Button("") { go(-1) }.keyboardShortcut(.leftArrow, modifiers: [])
+                            Button("") { go(1) }.keyboardShortcut(.rightArrow, modifiers: [])
+                        }
+                        .opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                    }
                 Spacer()
                 HStack(spacing: Tokens.space[1]) {
                     ForEach(0..<Self.pageCount, id: \.self) { i in
@@ -46,7 +52,6 @@ public struct OnboardingView: View {
                 Spacer()
                 if page < Self.pageCount - 1 {
                     Button("Next") { go(1) }
-                        .keyboardShortcut(.rightArrow, modifiers: [])
                         .keyboardShortcut(.defaultAction)
                         .accessibilityLabel("Next")
                 } else {

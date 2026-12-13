@@ -8,6 +8,8 @@ import os
     private(set) var scheduler: Scheduler
     private(set) var settings: GazeSettings
     let settingsStore: SettingsStore
+    /// Called after every `update(settings:)`, so an open Settings window can follow changes made elsewhere.
+    var onSettingsChanged: (() -> Void)?
     private let stateStore: StateStore
     private let hub: SignalHub
     private let runner: EffectRunner
@@ -74,6 +76,7 @@ import os
         settings = new
         do { try settingsStore.save(new) } catch { Self.log.error("settings save failed: \(error, privacy: .public)") }
         applySettings()
+        onSettingsChanged?()
     }
 
     private func applySettings() {

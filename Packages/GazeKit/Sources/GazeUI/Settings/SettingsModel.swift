@@ -88,13 +88,3 @@ public struct SettingsActions {
         }
     }
 }
-
-extension GazeSettings {
-    /// Only the work and break values change; everything else stays. Shared by the preset cards and onboarding.
-    public mutating func applyPreset(_ id: PresetID) {
-        let p = GazeSettings.preset(id)
-        workInterval = p.workInterval; shortBreak = p.shortBreak
-        longBreak = p.longBreak; longEvery = p.longEvery
-        preset = id
-    }
-}
