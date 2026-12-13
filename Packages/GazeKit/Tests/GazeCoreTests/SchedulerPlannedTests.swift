@@ -153,6 +153,16 @@ struct SchedulerPlannedTests {
         #expect(h.scheduler.cycleCount == 2)
     }
 
+    @Test func sleepOverWindowEndWithoutFullCoverIsAllNatural() {
+        var h = Harness(settings: settings()); h.advance(1789)
+        h.advance(310, zoom) // reason 10:29:50–10:35:00 keeps the planned break from starting
+        h.advance(1, Activity(events: [.init(kind: .willSleep, mono: h.mono)], hardReasons: zoom.hardReasons)) // 10:35:00, stamped 10:34:59
+        let e = h.jump(900, idle: 0, events: [.didWake]) // 10:50:00
+        // Away covered 10:34:59–10:40:00 of the window (301 s < 600 s): skipped, so the whole 901 s away is a natural break.
+        #expect(plannedRecords(e) == [.skipped])
+        #expect(naturalBreaks(e) == [.record(.naturalBreak(.short, 901))])
+    }
+
     @Test func partialAwayIsNotAlsoNatural() throws {
         var h = Harness(settings: settings()); h.advance(1739)
         var e = h.advance(1, event(.lock, h)) // 10:29:00, lock stamped 10:28:59

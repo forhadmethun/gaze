@@ -142,3 +142,13 @@ private func startsBreak(_ effects: [Effect]) -> Bool {
     let e = h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)])) // 09:10:00, stamped 09:09:59
     #expect(e.contains(.record(.naturalBreak(.short, 599)))) // the in-hours part, not 15 h
 }
+
+@Test func lockAcrossOfficeStartIgnoresOvernightIdle() { // macOS keeps counting HID idle while locked
+    var h = Harness(settings: settings(weekdays9to5), wall: date("2026-12-14 18:00:00"))
+    h.advance(1, Activity(events: [.init(kind: .lock, mono: h.mono)]))
+    h.jump(53998, idle: 53998) // Tuesday 08:59:59
+    h.advance(1, Activity(idleSeconds: 54000)) // 09:00:00: hours start
+    for i in 1...599 { h.advance(1, Activity(idleSeconds: 54000 + TimeInterval(i))) }
+    let e = h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)])) // 09:10:00, stamped 09:09:59
+    #expect(e.contains(.record(.naturalBreak(.short, 599)))) // idle can't backdate the away before the office start
+}

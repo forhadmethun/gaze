@@ -106,7 +106,7 @@ extension Scheduler {
     }
 
     /// The part of an away `[start, end]` (mono) left for a natural break: an unresolved window it overlaps owns its share.
-    /// A window that ended during the away owns everything up to its end (it auto-completes or is skipped);
+    /// A window that ended during the away and was away the whole time owns everything up to its end (it auto-completes);
     /// a window still open owns everything from its start (the late pick-up runs only what is still owed).
     func naturalAway(from start: TimeInterval, to end: TimeInterval, _ input: TickInput) -> TimeInterval {
         var s = start, e = end
@@ -114,7 +114,7 @@ extension Scheduler {
         for o in plannedOccurrences(around: input.wall) where !isResolved(o) {
             let ws = mono(o.start), we = mono(o.end)
             guard ws < e, we > s else { continue }
-            if we <= e { s = max(s, we) } else { e = min(e, ws) }
+            if we <= e { if awayInside(o, input) >= o.plan.duration { s = max(s, we) } } else { e = min(e, ws) }
         }
         return max(0, e - s)
     }
