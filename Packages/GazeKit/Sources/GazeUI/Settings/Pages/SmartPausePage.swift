@@ -31,6 +31,13 @@ struct SmartPausePage: View {
                 Text("Delays breaks during a timed event that has guests or a call link. Event details stay on your Mac.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Screen recording apps (best effort)") {
+                Toggle("Screen recording apps (best effort)", isOn: $model.settings.smartPause.sharing)
+                Text("Delays breaks while a listed app holds a display assertion or the macOS screenshot tool is running. The screenshot tool can keep running after a screenshot, and QuickTime holds a display assertion while playing a movie.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            StringListEditor(title: "Screen recording apps to watch", items: $model.settings.smartPause.sharingApps,
+                             chooseApps: model.actions.chooseApps)
             Section("Timing") {
                 Stepper("Idle after \(durationText(model.settings.idleThreshold))",
                         value: minutes($model.settings.idleThreshold), in: 1...60)

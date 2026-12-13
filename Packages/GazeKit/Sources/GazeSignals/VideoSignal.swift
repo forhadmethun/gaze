@@ -18,7 +18,7 @@ import GazeCore
 
     public func contribute(to activity: inout Activity) {
         guard enabled(), shouldPoll() else { return }
-        let holders = PowerAssertions.displayHolders(PowerAssertions.copyByProcess())
+        let holders = PowerAssertions.displayHolders(PowerAssertions.snapshot())
         guard !holders.isEmpty else { return }
         let app = PowerAssertions.videoApp(holders: holders, ignore: ignore(), ownPID: getpid(),
                                            frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,

@@ -34,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 DeepFocusSignal(enabled: { sp().deepFocus }, apps: { sp().deepFocusApps },
                                                 fullscreenBundleID: { [weak fullscreen] in fullscreen?.fullscreenBundleID }),
                                 presenting, FocusFilterSignal.shared, calendar,
+                                SharingSignal(enabled: { sp().sharing }, shouldPoll: poll, watched: { sp().sharingApps }),
                             ]), presenting: presenting, calendar: calendar, runner: runner)
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine

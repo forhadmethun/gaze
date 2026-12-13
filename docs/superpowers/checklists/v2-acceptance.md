@@ -69,3 +69,13 @@ If either is missing, v2 still ships the feature; note it as unverified (see `do
 | With "Hide event titles" on it shows "Calendar" (within 60 s) | Release | |
 | A calendar event does not end a break already in progress | Release | |
 | Deny access: the page shows "Needs calendar access" with Open Settings, which opens Privacy, Calendars | Release | |
+
+## Screen-share heuristic (Task 16)
+
+| Check | Build | Result |
+|---|---|---|
+| Smart Pause, turn on "Screen recording apps (best effort)"; OBS recording and a break due: menu bar shows "Sharing · OBS" | Release | |
+| ⌘⇧5 screen recording: menu bar shows "Sharing" | Release | |
+| QuickTime screen recording: menu bar shows "Sharing" | Release | |
+| A sharing app does not end a break already in progress | Release | |
+| Remove an app from the list: it no longer defers breaks | Release | |
