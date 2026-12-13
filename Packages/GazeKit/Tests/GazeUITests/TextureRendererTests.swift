@@ -8,9 +8,10 @@ struct TextureRendererTests {
     nonisolated static func bytes(_ i: CGImage) -> Data { i.dataProvider?.data as Data? ?? Data() }
 
     @Test func textureTileIsDeterministicAndSized() {
-        let a = TextureRenderer.tile(.linen, scale: 2), b = TextureRenderer.tile(.linen, scale: 2)
-        #expect(Self.bytes(a) == Self.bytes(b))
+        #expect(Self.bytes(TextureRenderer.render(.linen, scale: 2)) == Self.bytes(TextureRenderer.render(.linen, scale: 2)))
+        let a = TextureRenderer.tile(.linen, scale: 2)
         #expect(a.width == 1024 && a.height == 1024)
+        #expect(TextureRenderer.tile(.linen, scale: 2) === a) // second call is the cached image
     }
 
     @Test func textureKindsDiffer() {
@@ -21,7 +22,7 @@ struct TextureRendererTests {
 
     @Test func textureRenderIsFastEnough() {
         let t = Date()
-        _ = TextureRenderer.render(.brushedMetal, scale: 2)
+        _ = TextureRenderer.render(.leather(.tan), scale: 2) // the slowest kind
         #expect(Date().timeIntervalSince(t) < 1.0)
     }
 
@@ -32,7 +33,7 @@ struct TextureRendererTests {
             func lum(_ x: Int, _ y: Int) -> Double { Double(d[y * bpr + x * 4]) + Double(d[y * bpr + x * 4 + 1]) + Double(d[y * bpr + x * 4 + 2]) }
             var edge = 0.0, inner = 0.0
             for y in 0..<h { edge += abs(lum(0, y) - lum(w - 1, y)); inner += abs(lum(w / 2, y) - lum(w / 2 - 1, y)) }
-            #expect(edge <= inner * 2 + Double(h) * 6, "\(k) seam")
+            #expect(edge <= inner * 1.5, "\(k) seam")
         }
     }
 }

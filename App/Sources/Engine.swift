@@ -1,6 +1,7 @@
 import AppKit
 import GazeCore
 import GazeSignals
+import GazeUI
 import os
 
 /// The 1 Hz loop: signals, then scheduler, then effects. Owns persistence of the scheduler state.
@@ -94,6 +95,7 @@ import os
     }
 
     func start() {
+        prewarmTexture()
         // Once: a later read would record them again. No hooks: these describe a break or away from before the launch.
         run(scheduler.consumeLaunchEffects(), hooks: false)
         let t = DispatchSource.makeTimerSource(queue: .main)
@@ -115,7 +117,18 @@ import os
         onSettingsApplied?()
     }
 
+    /// Renders the chosen texture off the main thread ahead of the first break or Settings visit.
+    private func prewarmTexture() {
+        let kind: TextureKind
+        switch settings.appearance.background {
+        case .texture(let k), .split(let k): kind = k
+        default: return
+        }
+        for scale in Set(NSScreen.screens.map(\.backingScaleFactor)) { TextureRenderer.prewarm(kind, scale: scale) }
+    }
+
     private func applySettings() {
+        prewarmTexture()
         #if DEBUG
         var s = settings
         if shortTimers { s.workInterval = 30; s.shortBreak = 10; s.warnLead = 10 }

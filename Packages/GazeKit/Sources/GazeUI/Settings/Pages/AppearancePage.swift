@@ -29,8 +29,13 @@ struct AppearancePage: View {
                         BackgroundView(.split(currentTexture), screen: NSScreen.main, thumbnail: true)
                     }
                 }
-                if case .texture(.leather(let c)) = model.settings.appearance.background { leatherPicker(c) }
-                if case .split = model.settings.appearance.background { texturePicker }
+                switch model.settings.appearance.background {
+                case .texture(.leather(let c)): leatherPicker(c, split: false)
+                case .split(let k):
+                    texturePicker
+                    if case .leather(let c) = k { leatherPicker(c, split: true) }
+                default: EmptyView()
+                }
                 HStack {
                     Button("Choose image…") { if let u = model.actions.chooseImage() { model.settings.appearance.background = .image(u) } }
                     Button("Choose folder…") { if let u = model.actions.chooseFolder() { model.settings.appearance.background = .folder(u) } }
@@ -101,8 +106,8 @@ struct AppearancePage: View {
     }
     private var leatherColor: LeatherColor { if case .leather(let c) = currentTexture { c } else { .tan } }
 
-    private func leatherPicker(_ c: LeatherColor) -> some View {
-        Picker("Leather colour", selection: Binding(get: { c }, set: { model.settings.appearance.background = .texture(.leather($0)) })) {
+    private func leatherPicker(_ c: LeatherColor, split: Bool) -> some View {
+        Picker("Leather colour", selection: Binding(get: { c }, set: { model.settings.appearance.background = split ? .split(.leather($0)) : .texture(.leather($0)) })) {
             ForEach(LeatherColor.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
         }
     }
