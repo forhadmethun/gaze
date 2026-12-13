@@ -110,3 +110,15 @@ Automated already: every gradient, animated preset and wallpaper (nil screen) re
 - [ ] Wallpaper: each display shows its own wallpaper, blurred. With a dynamic/aerial wallpaper it falls back to the slate gradient.
 - [ ] Dim and blur sliders change every choice. Pick a huge photo: the break appears at once, the photo fades in after.
 - [ ] An unreadable image or an empty/deleted folder shows the slate gradient, no crash.
+
+## Task 17: Messages, quotes and break ideas (owner)
+
+Automated already: 80 quotes (≤ 90 chars, unique) and 30 ideas (10 for long breaks), every idea symbol resolves on this Mac; random and sequential never repeat until a pass is done; empty pools fall back to "Look away from the screen."; long breaks prefer long ideas; pool edits (shrink, grow, out-of-range disabled indices) never crash or repeat early; `picker.json` round trips and a corrupt file gives a fresh picker; content settings round trip and decode tolerantly. Live, `gaze-dev://break?seconds=10` then `gaze-dev://emergency` ran without a crash and wrote `picker.json`.
+- [ ] Read the quotes and ideas once (Appearance → Quotes / Break ideas): tone is calm and warm, nothing sounds borrowed.
+- [ ] Each idea's symbol looks right next to its text, on macOS 15 too if you have a 15 machine.
+- [ ] Break screen: headline and idea (with symbol) are the same on every display and stay put for the whole break.
+- [ ] My messages: add, move up/down, remove (targets easy to hit); with quotes off and ideas off, breaks show only your messages; with everything empty, "Look away from the screen."
+- [ ] "In order" mode walks my messages then quotes in list order; "Random" shows no repeat across consecutive breaks.
+- [ ] Unchecking a quote or idea keeps it out of later breaks; the "n of 80 enabled" count follows.
+- [ ] Heads-up lines: add two lines; successive toasts rotate through them. Remove all: the default line shows.
+- [ ] A long break (preset with long breaks, Debug short timers) shows a long-break idea (walk, tea, stairs…).

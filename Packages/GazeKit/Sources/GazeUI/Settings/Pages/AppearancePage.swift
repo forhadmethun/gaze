@@ -2,7 +2,7 @@ import AppKit
 import GazeCore
 import SwiftUI
 
-/// Task 17 adds messages, quotes and ideas.
+/// Backgrounds, dim and blur, then the break messages, quotes, ideas and heads-up lines.
 struct AppearancePage: View {
     @Bindable var model: SettingsModel
 
@@ -30,8 +30,50 @@ struct AppearancePage: View {
                 Slider(value: $model.settings.appearance.dim, in: 0...0.8) { Text("Dim") }
                 Slider(value: $model.settings.appearance.blur, in: 0...60) { Text("Blur") }
             }
+            Section("Messages") {
+                Picker("Order", selection: $model.settings.content.mode) {
+                    Text("Random").tag(PickMode.random)
+                    Text("In order").tag(PickMode.sequential)
+                }
+                Toggle("Include quotes", isOn: $model.settings.content.useQuotes)
+                Toggle("Show break ideas", isOn: $model.settings.content.useIdeas)
+                Text("Nothing repeats until every enabled item has been shown.").font(.caption).foregroundStyle(.secondary)
+            }
+            StringListEditor(title: "My messages", items: $model.settings.content.myMessages,
+                             placeholder: "A message for your breaks", reorderable: true)
+            Section("Quotes") {
+                DisclosureGroup(count(BundledContent.quotes.count, \.disabledQuotes)) {
+                    ForEach(BundledContent.quotes.indices, id: \.self) { i in
+                        Toggle(BundledContent.quotes[i], isOn: enabled(i, \.disabledQuotes))
+                    }
+                }
+            }
+            .disabled(!model.settings.content.useQuotes)
+            Section("Break ideas") {
+                DisclosureGroup(count(BundledContent.ideas.count, \.disabledIdeas)) {
+                    ForEach(BundledContent.ideas.indices, id: \.self) { i in
+                        let idea = BundledContent.ideas[i]
+                        Toggle(isOn: enabled(i, \.disabledIdeas)) {
+                            Label(idea.text, systemImage: idea.symbol)
+                            if idea.long { Text("Long breaks").font(.caption).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+            }
+            .disabled(!model.settings.content.useIdeas)
+            StringListEditor(title: "Heads-up lines", items: $model.settings.content.toastLines,
+                             placeholder: "A line for the heads-up toast")
         }
         .formStyle(.grouped)
+    }
+
+    private func count(_ total: Int, _ key: KeyPath<ContentSettings, Set<Int>>) -> String {
+        "\(total - model.settings.content[keyPath: key].filter { (0..<total).contains($0) }.count) of \(total) enabled"
+    }
+
+    private func enabled(_ i: Int, _ key: WritableKeyPath<ContentSettings, Set<Int>>) -> Binding<Bool> {
+        Binding(get: { !model.settings.content[keyPath: key].contains(i) },
+                set: { on in if on { model.settings.content[keyPath: key].remove(i) } else { model.settings.content[keyPath: key].insert(i) } })
     }
 
     private var imageChoice: BackgroundChoice? { if case .image = model.settings.appearance.background { model.settings.appearance.background } else { nil } }

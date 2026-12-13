@@ -97,22 +97,26 @@ func durationText(_ seconds: TimeInterval) -> String {
     return s % 60 == 0 ? "\(s / 60) min" : "\(s / 60) min \(s % 60) s"
 }
 
-/// A removable list of strings with an optional "Choose app…" button and a free-text field.
+/// A removable list of strings with optional up/down reordering, an optional "Choose app…" button and a free-text field.
 struct StringListEditor: View {
     let title: String
     @Binding var items: [String]
     var placeholder: String = "Bundle id"
     var chooseApps: (() -> [String])?
+    var reorderable = false
     @State private var draft = ""
 
     var body: some View {
         Section(title) {
-            ForEach(items, id: \.self) { item in
+            ForEach(Array(items.enumerated()), id: \.element) { i, item in
                 HStack {
                     Text(item).textSelection(.enabled)
                     Spacer()
-                    Button { items.removeAll { $0 == item } } label: { Image(systemName: "minus.circle").frame(minWidth: 28, minHeight: 28).contentShape(Rectangle()) }
-                        .buttonStyle(.borderless).accessibilityLabel("Remove \(item)")
+                    if reorderable {
+                        iconButton("chevron.up", "Move \(item) up") { items.swapAt(i, i - 1) }.disabled(i == 0)
+                        iconButton("chevron.down", "Move \(item) down") { items.swapAt(i, i + 1) }.disabled(i == items.count - 1)
+                    }
+                    iconButton("minus.circle", "Remove \(item)") { items.removeAll { $0 == item } }
                 }
             }
             HStack {
@@ -123,6 +127,11 @@ struct StringListEditor: View {
                 }
             }
         }
+    }
+
+    private func iconButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).frame(minWidth: 28, minHeight: 28).contentShape(Rectangle()) }
+            .buttonStyle(.borderless).accessibilityLabel(label)
     }
 
     private func add() { append([draft.trimmingCharacters(in: .whitespaces)]); draft = "" }

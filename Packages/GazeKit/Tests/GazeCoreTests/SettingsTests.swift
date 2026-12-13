@@ -113,11 +113,13 @@ import Testing
     s.menuBarStyle = .progressRing; s.menuBarMode = .sinceLastBreak; s.hideMenuBarIcon = true
     s.showOnAllDisplays = false; s.launchAtLogin = true; s.onboardingDone = true
     s.appearance.background = .folder(URL(filePath: "/tmp/pics")); s.appearance.dim = 0.5; s.appearance.blur = 10
-    // Every stored property above differs from the default (content/sounds have no fields yet).
-    let d = GazeSettings()
-    for (a, b) in zip(Mirror(reflecting: s).children, Mirror(reflecting: d).children)
-    where !["content", "sounds"].contains(a.label ?? "") {
-        #expect(String(describing: a.value) != String(describing: b.value), "\(a.label ?? "?") is still the default")
+    s.content = ContentSettings(myMessages: ["m"], useQuotes: false, useIdeas: false, mode: .sequential, toastLines: ["t"])
+    s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]
+    // Every stored property above differs from the default (sounds has no fields yet).
+    for (x, y) in [(Mirror(reflecting: s), Mirror(reflecting: GazeSettings())), (Mirror(reflecting: s.content), Mirror(reflecting: ContentSettings()))] {
+        for (a, b) in zip(x.children, y.children) where a.label != "sounds" {
+            #expect(String(describing: a.value) != String(describing: b.value), "\(a.label ?? "?") is still the default")
+        }
     }
     #expect(try JSONDecoder().decode(GazeSettings.self, from: JSONEncoder().encode(s)) == s)
 }

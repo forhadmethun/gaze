@@ -10,7 +10,7 @@ import Testing
 
     @Test(arguments: [SkipPolicy.anytime, .after(5), .none], [ColorScheme.light, .dark])
     func rendersBreakView(skip: SkipPolicy, scheme: ColorScheme) {
-        let model = BreakViewModel(info: info(skip), headline: "Rest your eyes", idea: "Look at something far away.",
+        let model = BreakViewModel(info: info(skip), headline: "Rest your eyes", idea: Idea(text: "Look at something far away.", symbol: "eye"),
                                    snoozeOptions: [60, 300])
         let renderer = ImageRenderer(content: BreakView(model: model).frame(width: 1440, height: 900).environment(\.colorScheme, scheme))
         #expect(renderer.nsImage != nil)

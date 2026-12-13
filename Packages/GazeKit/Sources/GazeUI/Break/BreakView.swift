@@ -74,7 +74,7 @@ public struct BreakView: View {
                     ProgressRing(progress: info.total > 0 ? info.elapsed / info.total : 1,
                                  label: String(format: "%d:%02d", left / 60, left % 60), size: 220, of: "the break")
                     Text(model.headline).font(.system(size: 44, weight: .semibold, design: .rounded))
-                    if let idea = model.idea { Text(idea).font(.system(size: 20)).foregroundStyle(.secondary) }
+                    if let idea = model.idea { Label(idea.text, systemImage: idea.symbol).font(.system(size: 20)).foregroundStyle(.secondary) }
                 }
             }
             .multilineTextAlignment(.center)

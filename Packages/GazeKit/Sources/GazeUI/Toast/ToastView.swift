@@ -45,7 +45,7 @@ public struct ToastView: View {
 
     public static let defaultLine = "Almost time. Your eyes will thank you."
 
-    /// The line for the n-th toast. Task 17 passes `ContentSettings` lines; empty falls back to the default.
+    /// The line for the n-th toast, rotating through `ContentSettings.toastLines`; empty falls back to the default.
     public static func line(from lines: [String], index: Int) -> String {
         lines.isEmpty ? defaultLine : lines[((index % lines.count) + lines.count) % lines.count]
     }

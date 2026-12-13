@@ -14,6 +14,8 @@ import os
     private var toastsShown = 0
     private var breakToken = 0 // changes at every break start and end, so a late folder pick can tell it is stale
     private var overtime: (minutes: Int, until: TimeInterval)?
+    private let pickerStore = PickerStore(directory: Paths.support)
+    private lazy var picker = pickerStore.load()
     weak var engine: Engine?
     /// Called after every run, effects or not: the menu-bar countdown changes each second.
     var onRun: (() -> Void)?
@@ -46,8 +48,7 @@ import os
     private func showToast(_ kind: BreakKind, secondsLeft n: Int) {
         toastFullUntil = Engine.mono() + 10
         toastAutoHidden = false
-        // shortcut: default line only; Task 17 passes ContentSettings lines here.
-        toast.model.line = ToastView.line(from: [], index: toastsShown)
+        toast.model.line = ToastView.line(from: engine?.settings.content.toastLines ?? [], index: toastsShown)
         toastsShown += 1
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: ToastView.announcement(kind: kind, secondsLeft: n),
@@ -83,8 +84,11 @@ import os
     func forceEmergencyHide() { breakToken += 1; panels.hide(after: .emergency) }
 
     private func model(_ info: BreakInfo) -> BreakViewModel {
-        // shortcut: fixed copy until Task 17 supplies messages and ideas.
-        let model = BreakViewModel(info: info, headline: "Rest your eyes", idea: "Let your gaze settle on something far away.",
+        // One headline and idea per break, shared by every screen.
+        var rng = SystemRandomNumberGenerator()
+        let pick = picker.next(kind: info.kind, content: engine?.settings.content ?? .default, rng: &rng)
+        do { try pickerStore.save(picker) } catch { log.error("picker save failed: \(error.localizedDescription, privacy: .public)") }
+        let model = BreakViewModel(info: info, headline: pick.headline, idea: pick.idea,
                                    snoozeOptions: engine?.settings.snoozeOptions ?? [])
         if let a = engine?.settings.appearance {
             model.appearance = a

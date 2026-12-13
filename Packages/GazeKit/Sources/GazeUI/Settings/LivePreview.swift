@@ -44,7 +44,7 @@ struct LivePreview: View {
         }
         let info = BreakInfo(kind: .short, total: total, remaining: total * 0.6, skip: skip,
                              endEarlyAt: skip == .none ? nil : 0.8 * total, snoozable: settings.difficulty != .hardcore)
-        let m = BreakViewModel(info: info, headline: "Rest your eyes", idea: "Look at something 20 feet away.",
+        let m = BreakViewModel(info: info, headline: "Rest your eyes", idea: Idea(text: "Look at something 20 feet away.", symbol: "eye"),
                                snoozeOptions: settings.snoozeOptions)
         m.appearance = settings.appearance
         return m

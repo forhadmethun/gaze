@@ -29,11 +29,40 @@ public struct AppearanceSettings: Codable, Equatable, Sendable {
         blur = try c.decodeIfPresent(Double.self, forKey: .blur) ?? d.blur
     }
 }
-// Tasks 17-18 add fields to these two.
+public enum PickMode: String, Codable, CaseIterable, Sendable { case random, sequential }
+
+/// Break headlines, ideas and toast lines (spec §8.1.6). Disabled sets index into `BundledContent`, which only grows by appending.
 public struct ContentSettings: Codable, Equatable, Sendable {
+    public var myMessages: [String]
+    public var useQuotes: Bool
+    public var useIdeas: Bool
+    public var mode: PickMode
+    public var toastLines: [String]
+    public var disabledQuotes: Set<Int> = []
+    public var disabledIdeas: Set<Int> = []
     public static let `default` = ContentSettings()
-    public init() {}
+
+    public init(myMessages: [String] = [], useQuotes: Bool = true, useIdeas: Bool = true, mode: PickMode = .random,
+                toastLines: [String] = ["Almost time. Your eyes will thank you."]) {
+        self.myMessages = myMessages; self.useQuotes = useQuotes; self.useIdeas = useIdeas
+        self.mode = mode; self.toastLines = toastLines
+    }
+
+    private enum CodingKeys: String, CodingKey { case myMessages, useQuotes, useIdeas, mode, toastLines, disabledQuotes, disabledIdeas }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = ContentSettings()
+        myMessages = try c.decodeIfPresent([String].self, forKey: .myMessages) ?? d.myMessages
+        useQuotes = try c.decodeIfPresent(Bool.self, forKey: .useQuotes) ?? d.useQuotes
+        useIdeas = try c.decodeIfPresent(Bool.self, forKey: .useIdeas) ?? d.useIdeas
+        mode = (try? c.decodeIfPresent(PickMode.self, forKey: .mode)) ?? d.mode
+        toastLines = try c.decodeIfPresent([String].self, forKey: .toastLines) ?? d.toastLines
+        disabledQuotes = try c.decodeIfPresent(Set<Int>.self, forKey: .disabledQuotes) ?? d.disabledQuotes
+        disabledIdeas = try c.decodeIfPresent(Set<Int>.self, forKey: .disabledIdeas) ?? d.disabledIdeas
+    }
 }
+
+// Task 18 adds fields.
 public struct SoundSettings: Codable, Equatable, Sendable {
     public static let `default` = SoundSettings()
     public init() {}

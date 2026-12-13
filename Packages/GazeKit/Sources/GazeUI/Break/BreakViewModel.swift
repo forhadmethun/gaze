@@ -5,9 +5,9 @@ import Observation
 /// What the break screen shows. Shared by every display's panel, so all screens tick together.
 @Observable @MainActor public final class BreakViewModel {
     public var info: BreakInfo
-    // shortcut: plain strings until Task 17 supplies messages, quotes and ideas.
+    /// Chosen once per break by `MessagePicker`, shared by every screen.
     public var headline: String
-    public var idea: String?
+    public var idea: Idea?
     public var snoozeOptions: [TimeInterval]
     /// Background, dim and blur. A folder is already resolved to one image by the app.
     public var appearance = AppearanceSettings()
@@ -18,7 +18,7 @@ import Observation
     public var onSnooze: (TimeInterval) -> Void = { _ in }
     public var onEmergency: () -> Void = {}
 
-    public init(info: BreakInfo, headline: String, idea: String?, snoozeOptions: [TimeInterval]) {
+    public init(info: BreakInfo, headline: String, idea: Idea?, snoozeOptions: [TimeInterval]) {
         self.info = info; self.headline = headline; self.idea = idea; self.snoozeOptions = snoozeOptions
     }
 }
