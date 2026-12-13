@@ -48,6 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LoginItem.sync(engine)
         statusItem.refresh()
         self.engine = engine
+        IntentBridge.engine = engine
         self.statusItem = statusItem
         self.hotKey = hotKey
         SettingsWindowController.shared.engine = engine
