@@ -1,12 +1,13 @@
+import Foundation
 import GazeCore
 
 /// What the matcher needs from one calendar event, so the rule runs without EventKit.
 public struct CalendarEventFacts: Sendable {
     public var isAllDay: Bool, isFree: Bool, attendeeCount: Int
-    public var location: String?, notes: String?, url: String?, title: String
-    public init(isAllDay: Bool, isFree: Bool, attendeeCount: Int, location: String?, notes: String?, url: String?, title: String) {
+    public var location: String?, notes: String?, url: String?, title: String, start: Date
+    public init(isAllDay: Bool, isFree: Bool, attendeeCount: Int, location: String?, notes: String?, url: String?, title: String, start: Date) {
         self.isAllDay = isAllDay; self.isFree = isFree; self.attendeeCount = attendeeCount
-        self.location = location; self.notes = notes; self.url = url; self.title = title
+        self.location = location; self.notes = notes; self.url = url; self.title = title; self.start = start
     }
 }
 
@@ -22,7 +23,7 @@ public func calendarEventQualifies(_ e: CalendarEventFacts) -> Bool {
     }
 }
 
-/// The reason for the first qualifying event; the title is dropped when the user hides titles.
+/// The reason for the earliest qualifying event (ties by title, so the shown title never flips); the title is dropped when the user hides titles.
 public func calendarReason(_ events: [CalendarEventFacts], hideTitles: Bool) -> PauseReason? {
-    events.first(where: calendarEventQualifies).map { .calendar(title: hideTitles ? nil : $0.title) }
+    events.sorted { ($0.start, $0.title) < ($1.start, $1.title) }.first(where: calendarEventQualifies).map { .calendar(title: hideTitles ? nil : $0.title) }
 }

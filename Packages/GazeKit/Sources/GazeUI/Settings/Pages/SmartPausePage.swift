@@ -1,3 +1,4 @@
+import AppKit
 import GazeCore
 import SwiftUI
 
@@ -81,9 +82,17 @@ struct SmartPausePage: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { cameras = model.actions.cameras(); calendarDenied = model.actions.calendarPermissionNeeded() }
-        .onChange(of: model.settings.smartPause.calendar) {
-            Task { try? await Task.sleep(for: .seconds(2)); calendarDenied = model.actions.calendarPermissionNeeded() }
+        .onAppear { cameras = model.actions.cameras() }
+        // The macOS prompt can take any time to answer, so poll the live status while the toggle is on.
+        .task(id: model.settings.smartPause.calendar) {
+            while model.settings.smartPause.calendar, !Task.isCancelled {
+                calendarDenied = model.actions.calendarPermissionNeeded()
+                try? await Task.sleep(for: .seconds(1))
+            }
+            calendarDenied = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            calendarDenied = model.actions.calendarPermissionNeeded()
         }
     }
 
