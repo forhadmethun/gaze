@@ -10,7 +10,50 @@ public struct QuickLookActions {
     }
 }
 
+/// Today's chips: screen time, breaks taken (taken + natural + planned taken) and the Screen Score (nil while unknown).
+public struct QuickLookChips: Equatable {
+    public var screenTime: TimeInterval = 0
+    public var breaks = 0
+    public var score: Int?
+    public init(screenTime: TimeInterval = 0, breaks: Int = 0, score: Int? = nil) { self.screenTime = screenTime; self.breaks = breaks; self.score = score }
+
+    /// "4h12" from an hour on, else "45m".
+    public static func duration(_ s: TimeInterval) -> String {
+        let m = Int(s / 60)
+        return m >= 60 ? "\(m / 60)h\(String(format: "%02d", m % 60))" : "\(m)m"
+    }
+}
+
+struct QuickLookChipsView: View {
+    var chips: QuickLookChips
+
+    private func chip(_ symbol: String, _ text: String, _ color: Color = .primary) -> some View {
+        HStack(spacing: Tokens.space[0]) {
+            Text(symbol)
+            Text(text).font(Tokens.number(size: 13)).foregroundStyle(color)
+        }
+        .padding(.horizontal, Tokens.space[1]).padding(.vertical, Tokens.space[0])
+        .background(.quaternary, in: Capsule())
+    }
+
+    private static func color(_ band: ScoreBand) -> Color {
+        switch band { case .green: .green; case .amber: .orange; case .red: .red }
+    }
+
+    var body: some View {
+        HStack(spacing: Tokens.space[1]) {
+            chip("⏱", QuickLookChips.duration(chips.screenTime))
+            chip("☕", "\(chips.breaks)")
+            if let score = chips.score {
+                chip("★", "\(score)", Self.color(scoreBand(score)))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 public struct QuickLookModel {
+    public var chips: QuickLookChips
     public var ringProgress: Double
     public var title: String
     public var subtitle: String
@@ -20,7 +63,7 @@ public struct QuickLookModel {
     public var safeMode: Bool
     public var actions: QuickLookActions
 
-    public init(scheduler s: Scheduler, interval: TimeInterval, snoozeOptions: [TimeInterval], now: Date = .now, actions: QuickLookActions) {
+    public init(scheduler s: Scheduler, interval: TimeInterval, snoozeOptions: [TimeInterval], chips: QuickLookChips = QuickLookChips(), now: Date = .now, actions: QuickLookActions) {
         let kind = s.nextBreakKind
         ringProgress = MenuBarFormatter.progress(secondsUntilDue: s.secondsUntilDue, interval: interval)
         title = MenuBarFormatter.title(state: s.state, secondsUntilDue: s.secondsUntilDue, secondsSinceBreak: s.activeWorkSeconds,
@@ -36,6 +79,7 @@ public struct QuickLookModel {
         case .safeMode: "Safe mode"
         }
         self.snoozeOptions = snoozeOptions
+        self.chips = chips
         lastAway = s.lastAway
         nextPlanned = s.nextPlanned.flatMap { Calendar.autoupdatingCurrent.isDate($0.start, inSameDayAs: now) ? "Next planned: \($0.name) \($0.start.formatted(date: .omitted, time: .shortened))" : nil }
         safeMode = s.state == .safeMode
@@ -66,6 +110,7 @@ public struct QuickLookView: View {
             }
             ProgressRing(progress: model.ringProgress, label: model.title)
             Text(model.subtitle).font(.subheadline).foregroundStyle(.secondary)
+            QuickLookChipsView(chips: model.chips)
             if let planned = model.nextPlanned { Text(planned).font(.subheadline).foregroundStyle(.secondary) }
 
             Grid(horizontalSpacing: Tokens.space[1], verticalSpacing: Tokens.space[1]) {

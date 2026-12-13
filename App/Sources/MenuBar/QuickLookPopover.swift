@@ -34,7 +34,9 @@ import SwiftUI
             send: { [weak self] c in self?.engine.send(c) },
             openSettings: { [weak self] in self?.popover.performClose(nil); self?.openSettings() },
             quit: { NSApp.terminate(nil) })
+        let day = engine.recorder.today
+        let chips = QuickLookChips(screenTime: day.screenTime, breaks: day.taken + day.natural + day.plannedTaken, score: engine.recorder.todayScore)
         return QuickLookModel(scheduler: engine.scheduler, interval: engine.workInterval,
-                              snoozeOptions: engine.settings.snoozeOptions, actions: actions)
+                              snoozeOptions: engine.settings.snoozeOptions, chips: chips, actions: actions)
     }
 }

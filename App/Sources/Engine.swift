@@ -17,6 +17,9 @@ import os
     private static let reminderLog = Logger(category: "reminders")
     private var reminderClock: ReminderClock
     private var lastReminderMono = Engine.mono()
+    let recorder: StatsRecorder
+    private let appUsage = AppUsageTracker()
+    private var lastStatsMono = Engine.mono()
     private var timer: DispatchSourceTimer?
     private var uncleanExits: [Date]
     private var lastSave: TimeInterval = 0
@@ -49,8 +52,11 @@ import os
         let now = TickInput(mono: Self.mono(), wall: Date())
         let stored = stateStore.load()
         let (decision, exits) = decideLaunch(stored: stored, now: now.wall, shortBreak: settings.shortBreak)
+        let recorder = StatsRecorder(store: StatsStore(directory: Paths.support.appending(path: "stats", directoryHint: .isDirectory), calendar: .autoupdatingCurrent),
+                                     settings: settings.stats)
+        self.recorder = recorder
         if case .abandonBreak(let outcome) = decision, let info = stored?.snapshot.breakInfo {
-            // shortcut: v1 has no stats store yet, so the abandoned break is only logged.
+            recorder.record(.breakEnded(info.kind, outcome, info.elapsed), at: now.wall)
             Self.log.info("launch abandoned a \(info.kind.rawValue, privacy: .public) break: \(String(describing: outcome), privacy: .public)")
         }
         Self.log.info("launch decision \(String(describing: decision), privacy: .public)")
@@ -68,6 +74,7 @@ import os
     }
 
     func start() {
+        run(scheduler.consumeLaunchEffects()) // once: a later read would record them again
         let t = DispatchSource.makeTimerSource(queue: .main)
         t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(100))
         t.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.tick() } }
@@ -81,6 +88,7 @@ import os
         settings = new
         do { try settingsStore.save(new) } catch { Self.log.error("settings save failed: \(error, privacy: .public)") }
         reminderClock.apply(new.reminders)
+        recorder.settings = new.stats
         applySettings()
         onSettingsChanged?()
     }
@@ -107,6 +115,7 @@ import os
     func shutDown() {
         timer?.cancel()
         hub.stopAll()
+        recorder.flush()
         save(cleanExit: true)
     }
 
@@ -117,7 +126,15 @@ import os
         let fx = scheduler.tick(input(activity: activity))
         if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
+        tickStats()
         tickReminders(activity) // after the effects: a break that just ended has already hidden its panel
+    }
+
+    private func tickStats() {
+        let now = Self.mono(), delta = reminderDelta(gap: now - lastStatsMono)
+        lastStatsMono = now
+        recorder.ongoing = scheduler.ongoingSession
+        recorder.tick(delta: delta, state: scheduler.state, away: scheduler.isAway, frontmostApp: appUsage.frontmost, site: nil, wall: Date()) // site: Task 9
     }
 
     /// Reminders count after the scheduler, so they see this tick's state. A planned wait is not a call (Decision 1).
@@ -151,6 +168,7 @@ import os
     func previewSound(_ choice: SoundChoice, volume: Double) { sounds.preview(choice, volume: volume) }
 
     private func run(_ fx: [Effect]) {
+        for case .record(let e) in fx { recorder.record(e) }
         for case .playSound(let e) in fx { sounds.play(e, settings: settings.sounds, muted: soundsMuted) }
         if fx.contains(where: { if case .endBreak = $0 { true } else { false } }) { reminderClock.breakEnded() }
         if fx.contains(.persist) { save(cleanExit: false) }

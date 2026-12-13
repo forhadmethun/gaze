@@ -152,4 +152,22 @@ import Testing
         let folded = imageSize(ReminderView(reminders: [r], folded: [reminder(.large, sticky: true)], onTick: { _ in }))
         #expect((folded?.height ?? 0) > (plain?.height ?? 0))
     }
+
+    private func chipWidth(_ chips: QuickLookChips) -> CGFloat? {
+        ImageRenderer(content: QuickLookChipsView(chips: chips)).nsImage?.size.width
+    }
+
+    @Test func quickLookChipsShowScoreOnlyWhenKnown() {
+        let without = chipWidth(QuickLookChips(screenTime: 15120, breaks: 9, score: nil))
+        let with = chipWidth(QuickLookChips(screenTime: 15120, breaks: 9, score: 84))
+        #expect((without ?? 0) > 0)
+        #expect((with ?? 0) > (without ?? 0))
+    }
+
+    @Test func quickLookChipText() {
+        #expect(QuickLookChips.duration(15120) == "4h12")
+        #expect(QuickLookChips.duration(3600) == "1h00")
+        #expect(QuickLookChips.duration(2700) == "45m")
+        #expect(QuickLookChips.duration(20) == "0m")
+    }
 }

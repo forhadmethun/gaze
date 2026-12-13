@@ -13,7 +13,11 @@ public struct Scheduler: Sendable {
     var activeWork: TimeInterval = 0
     /// Effects of crediting the downtime at launch (`.creditAway`); the app runs them once, before the first tick.
     public internal(set) var launchEffects: [Effect] = []
+    /// Hands the launch effects over once, so a later read can't run (and record) them again.
+    public mutating func consumeLaunchEffects() -> [Effect] { defer { launchEffects = [] }; return launchEffects }
     var sessionWork: TimeInterval = 0 // grows like activeWork; reset only where `.sessionEnded` is emitted (Decision 6)
+    /// The session in progress, for the Screen Score.
+    public var ongoingSession: Session { Session(duration: sessionWork, target: sessionTarget ?? settings.workInterval) }
     var sessionTarget: TimeInterval? // the work interval when the session's first work was counted
     var cycleCount = 0 // short breaks (taken or skipped) since the last long break
     var snoozesUsed = 0
