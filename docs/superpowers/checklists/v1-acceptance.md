@@ -48,6 +48,11 @@ Result column: PASS / FAIL / notes. Blank = not yet run.
 | Force Quit during a break (must not re-show) | | |
 | Mac locked mid-break | | Task 11 |
 | Sleep mid-break | | Task 11 |
+| ⌘Tab during a break doesn't hide it | | Final review fix 1 |
+| Break starting while a Settings file picker is open: Skip/⎋ still work | | Final review fix 2 |
+| Snooze ▾ menu on the break screen appears above the panel (if not, report) | | |
+| Time-zone change updates office hours without relaunch | | Final review fix 3 |
+| Safe mode shows in the menu bar and Settings | | Final review fix 6 |
 
 ### Lifecycle
 
