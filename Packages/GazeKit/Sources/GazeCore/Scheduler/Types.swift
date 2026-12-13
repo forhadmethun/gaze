@@ -89,14 +89,16 @@ public enum SchedulerState: Equatable, Sendable {
 
 public enum SoundEvent: Equatable, Sendable { case headsUp, breakStart, breakEnd }
 
-public enum StatsEvent: Equatable, Sendable {
+public enum StatsEvent: Equatable, Sendable, Codable {
     case breakEnded(BreakKind, BreakOutcome, TimeInterval)
     case naturalBreak(BreakKind, TimeInterval)
     case deferred(TimeInterval)
     case planned(UUID, PlannedOutcome)
+    case sessionEnded(duration: TimeInterval, target: TimeInterval)
+    case snoozed
 }
 
-public enum PlannedOutcome: Codable, Sendable { case taken, autoCompleted, skipped }
+public enum PlannedOutcome: Codable, Equatable, Sendable { case taken, autoCompleted, skipped }
 
 /// The late pick-up card: Start now / Snooze 5 / Skip today. `remaining` is what Start now would run.
 public struct PlannedPrompt: Equatable, Sendable {

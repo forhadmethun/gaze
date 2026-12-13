@@ -46,7 +46,8 @@ extension Scheduler {
         }
         return SchedulerSnapshot(stateTag: state.phase, activeWork: activeWork, dueAtWork: dueAtWork, cycleCount: cycleCount,
                                  snoozesUsed: snoozesUsed, breakInfo: info, breakElapsed: info?.elapsed,
-                                 pausedUntil: paused, savedAt: wall, plannedResolved: plannedResolved)
+                                 pausedUntil: paused, savedAt: wall, plannedResolved: plannedResolved,
+                                 sessionWork: sessionWork, sessionTarget: sessionTarget)
     }
 
     /// Starts from a launch decision. Emits nothing; the first tick shows whatever the restored state needs.
@@ -70,6 +71,8 @@ extension Scheduler {
 
     private mutating func restore(_ s: SchedulerSnapshot, wall: Date) {
         activeWork = s.activeWork
+        sessionWork = s.sessionWork ?? s.activeWork // an older file: the session began with the work
+        sessionTarget = s.sessionTarget ?? (sessionWork > 0 ? settings.workInterval : nil)
         dueAtWork = s.dueAtWork
         cycleCount = s.cycleCount
         snoozesUsed = s.snoozesUsed

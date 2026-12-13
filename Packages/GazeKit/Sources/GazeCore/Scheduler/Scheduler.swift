@@ -11,6 +11,8 @@ public struct Scheduler: Sendable {
     let calendar: Calendar
     var dueAtWork: TimeInterval // active-work seconds at which the next break is due
     var activeWork: TimeInterval = 0
+    var sessionWork: TimeInterval = 0 // grows like activeWork; reset only where `.sessionEnded` is emitted (Decision 6)
+    var sessionTarget: TimeInterval? // the work interval when the session's first work was counted
     var cycleCount = 0 // short breaks (taken or skipped) since the last long break
     var snoozesUsed = 0
     var lastMono: TimeInterval
@@ -75,7 +77,7 @@ public struct Scheduler: Sendable {
         var fx = awayFx
         switch state {
         case .working, .warning, .countdown:
-            activeWork += work
+            addWork(work)
             // A hang can jump past the whole warning window; still warn for at least 15 s.
             if delta > Self.maxTickGap { dueAtWork = max(dueAtWork, activeWork + Self.minWarning) }
             fx += updateWorkPhase()
@@ -94,7 +96,7 @@ public struct Scheduler: Sendable {
             if let end = pauseEndMono { if input.mono >= end { fx = resumeWork() } }
             else if let until, input.wall >= until { fx = resumeWork() } // "until tomorrow" is wall-clock by spec
         case .deferred:
-            activeWork += work // deferred time is still work: overtime
+            addWork(work) // deferred time is still work: overtime
             fx += updateDeferral(delta)
         case .holdingOff:
             fx += updateHoldOff(delta)
@@ -242,6 +244,20 @@ public struct Scheduler: Sendable {
         return updateWorkPhase()
     }
 
+    mutating func addWork(_ seconds: TimeInterval) {
+        guard seconds > 0 else { return }
+        activeWork += seconds
+        sessionWork += seconds
+        if sessionTarget == nil { sessionTarget = settings.workInterval }
+    }
+
+    /// A credited break ends the session. Nothing is emitted for an empty one, so one away never yields two.
+    mutating func endSession() -> [Effect] {
+        defer { sessionWork = 0; sessionTarget = nil }
+        guard sessionWork > 0 else { return [] }
+        return [.record(.sessionEnded(duration: sessionWork, target: sessionTarget ?? settings.workInterval))]
+    }
+
     mutating func resetWork() {
         activeWork = 0
         dueAtWork = settings.workInterval
@@ -302,6 +318,7 @@ public struct Scheduler: Sendable {
         default:
             return []
         }
+        fx.append(.record(.snoozed))
         snoozesUsed += 1
         resetSmartPause()
         dueAtWork = max(dueAtWork, activeWork) + seconds
@@ -354,9 +371,10 @@ public struct Scheduler: Sendable {
         switch info.kind {
         case .short: cycleCount += 1; resetWork() // skipped breaks advance the counter too
         case .long: cycleCount = 0; resetWork()
-        case .custom: if outcome.isCredited && info.total >= settings.shortBreak { resetWork() } // a 5 s preview doesn't count
+        case .custom: if outcome.isCredited && info.total >= settings.shortBreak { resetWork(); fx += endSession() } // a 5 s preview doesn't count
         case .planned: fx += endPlannedBreak(outcome, total: info.total)
         }
+        if info.kind != .custom && info.kind != .planned && outcome.isCredited { fx += endSession() }
         // A planned break can run outside office hours (Decision 2): it returns there, not to work.
         if info.kind == .planned, thenWork, !settings.officeHours.contains(plannedWall, calendar: calendar) {
             state = .outsideOfficeHours

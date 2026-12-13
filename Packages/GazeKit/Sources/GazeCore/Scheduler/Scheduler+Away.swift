@@ -60,7 +60,9 @@ extension Scheduler {
         let counted = min(awayStart ?? prev, prev) // work up to here was already added
         if accruesWork, t < counted {
             // shortcut: assumes the whole backdated window accrued work; wrong if a pause or hold-off sits inside it.
-            activeWork = max(0, activeWork - (counted - t))
+            let removed = activeWork - max(0, activeWork - (counted - t))
+            activeWork -= removed
+            sessionWork = max(0, sessionWork - removed)
         }
         awayStart = min(awayStart ?? t, t)
     }
@@ -85,7 +87,7 @@ extension Scheduler {
             preCredit = (activeWork, dueAtWork, cycleCount, snoozesUsed)
             cycleCount = kind == .long ? 0 : min(cycleCount + 1, settings.longEvery) // a pending long stays next
             resetWork()
-            fx = [.record(.naturalBreak(kind, a)), .persist]
+            fx = endSession() + [.record(.naturalBreak(kind, a)), .persist]
             if case .deferred = state { state = .working } // the due break was just credited
             if case .holdingOff = state { state = .working }
         }

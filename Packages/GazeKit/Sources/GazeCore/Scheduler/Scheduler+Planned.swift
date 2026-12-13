@@ -270,22 +270,23 @@ extension Scheduler {
     /// From `finishBreak`: records the outcome and credits the regular cycle for a taken break.
     mutating func endPlannedBreak(_ outcome: BreakOutcome, total: TimeInterval) -> [Effect] {
         defer { plannedOnBreak = nil; plannedReason = suppressingPlanned(at: plannedWall) }
-        if outcome.isCredited { creditPlanned(total) }
+        var fx: [Effect] = outcome.isCredited ? creditPlanned(total) : []
         guard let id = plannedOnBreak else { return [] }
-        return [.record(.planned(id, outcome.isCredited ? .taken : .skipped))]
+        return fx + [.record(.planned(id, outcome.isCredited ? .taken : .skipped))]
     }
 
     private mutating func resolvePlanned(_ o: PlannedOccurrence, _ outcome: PlannedOutcome) -> [Effect] {
         markResolved(o)
-        if outcome == .autoCompleted { creditPlanned(o.plan.duration) }
-        return [.record(.planned(o.plan.id, outcome))]
+        let fx = outcome == .autoCompleted ? creditPlanned(o.plan.duration) : []
+        return fx + [.record(.planned(o.plan.id, outcome))]
     }
 
     /// Decision 4: like a natural break of the same length.
-    private mutating func creditPlanned(_ length: TimeInterval) {
+    private mutating func creditPlanned(_ length: TimeInterval) -> [Effect] {
         let long = settings.longBreak.map { length >= $0 } ?? false
         cycleCount = long ? 0 : min(cycleCount + 1, settings.longEvery)
         resetWork()
+        return endSession()
     }
 
     /// Once the planned break is resolved or its window ends, a regular break it held resumes at once (no cooldown):
