@@ -12,7 +12,7 @@ public struct AwayRecord: Equatable, Sendable, Codable {
 
 extension Scheduler {
     /// Rule 1: a tick gap longer than this is a sleep, hang or timer drift.
-    static let maxTickGap: TimeInterval = 5
+    public static let maxTickGap: TimeInterval = 5
 
     /// Tracks away periods (spec §6 rules 1, 2, 13). Returns the work seconds this tick earns
     /// and the effects of a return (credited natural break).
@@ -40,15 +40,18 @@ extension Scheduler {
             // A gap with no sleep event: the user was away at most for their idle time.
             guard delta > Self.maxTickGap else { return (delta, []) }
             let away = watching ? 0 : min(delta, a.idleSeconds)
-            if away >= settings.shortBreak { return (0, endAway(away)) }
+            if away > 0 { notePlannedAway(from: input.mono - away, to: input.mono, input) }
+            if away >= settings.shortBreak { return (0, endAway(naturalAway(from: input.mono - away, to: input.mono, input))) }
             return (delta - away, [])
         }
         if idleAway || !awayConditions.isEmpty {
             return (min(max(start - prev, 0), delta), []) // work before a mid-tick lock still counts
         }
         awayStart = nil
+        let end = returnAt ?? input.mono
+        notePlannedAway(from: start, to: end, input)
         // shortcut: work between the return and this tick (under 1 s) is dropped.
-        return (0, endAway(max(0, (returnAt ?? input.mono) - start)))
+        return (0, endAway(naturalAway(from: start, to: end, input)))
     }
 
     /// Starts (or backdates) the away at `t`, removing work already counted after it.
@@ -58,6 +61,7 @@ extension Scheduler {
         if accruesWork, t < counted {
             // shortcut: assumes the whole backdated window accrued work; wrong if a pause or hold-off sits inside it.
             activeWork = max(0, activeWork - (counted - t))
+            sessionWork = max(0, sessionWork - (counted - t)) // bounded by itself, so it can't stay over-counted
         }
         awayStart = min(awayStart ?? t, t)
     }
@@ -79,10 +83,12 @@ extension Scheduler {
         var fx: [Effect] = []
         if let kind { // only credited aways are recorded, so a short lock can't wipe out the undo
             lastAway = AwayRecord(duration: a, credited: kind, undoable: true)
-            preCredit = (activeWork, dueAtWork, cycleCount, snoozesUsed)
+            let (session, target) = (sessionWork, sessionTarget)
+            let ended = endSession()
+            preCredit = (activeWork, dueAtWork, cycleCount, snoozesUsed, session, target, !ended.isEmpty)
             cycleCount = kind == .long ? 0 : min(cycleCount + 1, settings.longEvery) // a pending long stays next
             resetWork()
-            fx = [.record(.naturalBreak(kind, a)), .persist]
+            fx = ended + [.record(.naturalBreak(kind, a)), .persist]
             if case .deferred = state { state = .working } // the due break was just credited
             if case .holdingOff = state { state = .working }
         }
@@ -92,10 +98,12 @@ extension Scheduler {
     /// "That wasn't a break": restores the work timer and counter from before the credit.
     mutating func undoLastAway() -> [Effect] {
         guard lastAway?.undoable == true, let p = preCredit else { return [] }
-        (activeWork, dueAtWork, cycleCount, snoozesUsed) = p
+        (activeWork, dueAtWork, cycleCount, snoozesUsed) = (p.work, p.due, p.cycle, p.snoozes)
+        (sessionWork, sessionTarget) = (p.session, p.target)
+        let undone = lastAway?.duration
         lastAway?.undoable = false
         preCredit = nil
-        return [.persist] + (isWorkPhase ? resumeWork() : [])
+        return [.record(.naturalBreakUndone(removesSession: p.endedSession, duration: undone)), .persist] + (isWorkPhase ? resumeWork() : [])
     }
 }
 

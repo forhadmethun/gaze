@@ -35,6 +35,17 @@ public enum PowerAssertions {
         return nil
     }
 
+    @MainActor private static var cached: (at: TimeInterval, value: [pid_t: [[String: Any]]])?
+
+    /// One IOKit read shared by every signal in a tick (video and sharing both poll it).
+    @MainActor static func snapshot() -> [pid_t: [[String: Any]]] {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let c = cached, now - c.at < 1 { return c.value }
+        let value = copyByProcess()
+        cached = (now, value)
+        return value
+    }
+
     /// Live `IOPMCopyAssertionsByProcess`; empty on failure.
     static func copyByProcess() -> [pid_t: [[String: Any]]] {
         var ref: Unmanaged<CFDictionary>?

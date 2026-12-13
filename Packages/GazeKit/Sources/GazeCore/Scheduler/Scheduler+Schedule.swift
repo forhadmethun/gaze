@@ -53,24 +53,36 @@ extension OfficeHours {
 }
 
 extension Scheduler {
-    /// Rule 9. Leaving hours ends work at once (an open break finishes first); entering starts a fresh day.
+    /// Rule 9. Leaving hours ends work and the session at once (an open break finishes first); entering starts a fresh day.
     /// Paused, stopped and safe mode are manual and stay as they are.
     mutating func updateOfficeHours(_ wall: Date) -> [Effect] {
         let inside = settings.officeHours.contains(wall, calendar: calendar)
         switch state {
         case .outsideOfficeHours where inside:
-            resetWork()
-            cycleCount = 0
-            awayStart = nil; awayConditions = []; preCredit = nil // away tracking was off meanwhile
+            startOfficeDay()
+            // Away is tracked outside hours too: a lock still in force carries over, but only in-hours away is credited.
+            markBreakEnd(lastMono) // also floors idle backdating (HID idle keeps counting while locked)
             state = .working
         case .working, .warning, .countdown, .deferred, .holdingOff:
             guard !inside else { return [] }
-            let fx = dismissWarning()
+            var fx = dismissWarning()
             resetSmartPause()
+            fx += endSession() // Decision 6: a session ends at a credited break or the end of office hours
+            lastAway?.undoable = false // undo would restore the session just recorded
+            preCredit = nil
             state = .outsideOfficeHours
             return fx
+        case .onBreak where !inside:
+            officeStartPending = true // finishBreak starts the day if the hours begin before the break ends
         default: break
         }
         return []
+    }
+
+    /// The day-start reset: a fresh interval and cycle.
+    mutating func startOfficeDay() {
+        resetWork()
+        cycleCount = 0
+        preCredit = nil
     }
 }

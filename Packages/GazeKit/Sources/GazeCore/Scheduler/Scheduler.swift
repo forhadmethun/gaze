@@ -11,6 +11,14 @@ public struct Scheduler: Sendable {
     let calendar: Calendar
     var dueAtWork: TimeInterval // active-work seconds at which the next break is due
     var activeWork: TimeInterval = 0
+    /// Effects of crediting the downtime at launch (`.creditAway`); the app runs them once, before the first tick.
+    public internal(set) var launchEffects: [Effect] = []
+    /// Hands the launch effects over once, so a later read can't run (and record) them again.
+    public mutating func consumeLaunchEffects() -> [Effect] { defer { launchEffects = [] }; return launchEffects }
+    var sessionWork: TimeInterval = 0 // grows like activeWork; reset only where `.sessionEnded` is emitted (Decision 6)
+    /// The session in progress, for the Screen Score.
+    public var ongoingSession: Session { Session(duration: sessionWork, target: sessionTarget ?? settings.workInterval) }
+    var sessionTarget: TimeInterval? // the work interval when the session's first work was counted
     var cycleCount = 0 // short breaks (taken or skipped) since the last long break
     var snoozesUsed = 0
     var lastMono: TimeInterval
@@ -18,9 +26,12 @@ public struct Scheduler: Sendable {
     // Away (rules 1, 2, 13): see Scheduler+Away.swift
     public internal(set) var lastAway: AwayRecord?
     var awayStart: TimeInterval? // mono time the current away began; nil when present
+    /// True while the user is away (reminders stop counting).
+    public var isAway: Bool { awayStart != nil }
     var awayConditions: Set<AwayEvent.Kind> = [] // start events (lock, sleep, ...) not yet ended
     var awayFloor: TimeInterval = -.infinity // away never starts before the last break ended (rule 13)
-    var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int)? // for undoLastAway
+    var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int,
+                    session: TimeInterval, target: TimeInterval?, endedSession: Bool)? // for undoLastAway
     // Smart Pause and hold-off (rules 4, 5): see Scheduler+SmartPause.swift
     var hardReasons: Set<PauseReason> = [] // as of the last tick
     var reasonsSeen = false // before the first tick, a call already on (at launch or restore) is not a call starting
@@ -33,6 +44,15 @@ public struct Scheduler: Sendable {
     var holdOffElapsed: TimeInterval = 0
     var overtimeFrom: TimeInterval? // the due before the first deferral of this due break
     var lastNudge = 0 // overtime minutes last nudged
+    var officeStartPending = false // the break in progress saw time outside office hours
+    // Planned breaks (Decisions 2–4): see Scheduler+Planned.swift
+    var plannedResolved: [String: String] = [:] // planned id → day key it was resolved on
+    var plannedReason: PauseReason? // §6.6 suppression; folded into activeReasons, never into hardReasons
+    var plannedRun: PlannedRun? // heads-up, hold-off or late pick-up of the current window
+    var plannedOnBreak: UUID? // the planned break in progress
+    var plannedWall: Date // wall time of the last tick
+    var plannedAwaySpans: [Range<Date>] = [] // finished away periods in wall time, for windows
+    var plannedCache: (day: Range<Date>, zone: TimeZone, occurrences: [PlannedOccurrence])? // reset when settings change
 
     public init(settings: GazeSettings, calendar: Calendar, now: TickInput) {
         self.settings = settings.validated()
@@ -40,6 +60,7 @@ public struct Scheduler: Sendable {
         self.state = .working
         self.dueAtWork = self.settings.workInterval
         self.lastMono = now.mono
+        self.plannedWall = now.wall
     }
 
     public var secondsUntilDue: TimeInterval { max(0, dueAtWork - activeWork) }
@@ -54,12 +75,17 @@ public struct Scheduler: Sendable {
         let delta = max(0, input.mono - lastMono)
         lastMono = input.mono
         let before = state
+        let resolvedBefore = plannedResolved
+        refreshPlannedCache(input.wall)
         let callStarted = observeReasons(input.activity)
-        let (work, awayFx) = state == .outsideOfficeHours ? (0, []) : observeAway(input, prev: prev)
+        // Away is tracked in every state: a lock outside office hours still counts for planned breaks. It earns no work there.
+        let (awayWork, awayFx) = observeAway(input, prev: prev)
+        let work = state == .outsideOfficeHours ? 0 : awayWork
+        plannedReason = suppressingPlanned(at: input.wall)
         var fx = awayFx
         switch state {
         case .working, .warning, .countdown:
-            activeWork += work
+            addWork(work)
             // A hang can jump past the whole warning window; still warn for at least 15 s.
             if delta > Self.maxTickGap { dueAtWork = max(dueAtWork, activeWork + Self.minWarning) }
             fx += updateWorkPhase()
@@ -78,21 +104,22 @@ public struct Scheduler: Sendable {
             if let end = pauseEndMono { if input.mono >= end { fx = resumeWork() } }
             else if let until, input.wall >= until { fx = resumeWork() } // "until tomorrow" is wall-clock by spec
         case .deferred:
-            activeWork += work // deferred time is still work: overtime
+            addWork(work) // deferred time is still work: overtime
             fx += updateDeferral(delta)
         case .holdingOff:
             fx += updateHoldOff(delta)
         case .stopped, .outsideOfficeHours, .safeMode:
             break
         }
+        fx += updatePlanned(input, delta: delta)
         fx += updateOfficeHours(input.wall)
         fx += flushDeferral()
-        if state.phase != before.phase { fx.append(.persist) }
+        if state.phase != before.phase || plannedResolved != resolvedBefore { fx.append(.persist) }
         return fx
     }
 
     public mutating func handle(_ command: Command, at input: TickInput) -> [Effect] {
-        let before = (state, dueAtWork, snoozesUsed)
+        let before = (state, dueAtWork, snoozesUsed, plannedResolved)
         var fx: [Effect] = []
         switch command {
         case .startBreakNow:
@@ -127,7 +154,7 @@ public struct Scheduler: Sendable {
             case .working, .warning, .countdown, .paused, .deferred, .holdingOff: break
             default: return []
             }
-            fx = dismissWarning()
+            fx = dismissWarning() + clearPlannedRun()
             state = .paused(until: pauseEnd(duration, from: input.wall))
             if case .minutes(let m) = duration { pauseEndMono = input.mono + TimeInterval(m) * 60 } else { pauseEndMono = nil }
         case .resume where state == .safeMode, .start:
@@ -139,12 +166,15 @@ public struct Scheduler: Sendable {
             fx = resumeWork()
         case .stop, .enterSafeMode:
             if case .onBreak = state { fx = finishBreak(.skipped, thenWork: false) } else { fx = dismissWarning() }
+            fx += clearPlannedRun()
             state = command.isSafeMode ? .safeMode : .stopped
         case .undoLastAway:
             fx = undoLastAway()
+        case .plannedStart, .plannedSnooze, .plannedSkipToday:
+            fx = handlePlanned(command, at: input)
         }
         fx += flushDeferral()
-        if (state, dueAtWork, snoozesUsed) != before { fx.append(.persist) }
+        if (state, dueAtWork, snoozesUsed, plannedResolved) != before { fx.append(.persist) }
         return fx
     }
 
@@ -156,6 +186,8 @@ public struct Scheduler: Sendable {
         let oldLeft = secondsUntilDue
         dueAtWork += change // keeps snooze and minimum-warning offsets
         self.settings = new
+        plannedCache = nil
+        plannedReason = suppressingPlanned(at: plannedWall) // planned breaks are re-read from settings on every tick
         // A break in progress is left alone; the next session uses the new interval anyway.
         // Unrelated edits (a sound toggle mid-countdown) must not restart the warning.
         guard isWorkPhase, change != 0 else { return [] }
@@ -220,6 +252,20 @@ public struct Scheduler: Sendable {
         return updateWorkPhase()
     }
 
+    mutating func addWork(_ seconds: TimeInterval) {
+        guard seconds > 0 else { return }
+        activeWork += seconds
+        sessionWork += seconds
+        if sessionTarget == nil { sessionTarget = settings.workInterval }
+    }
+
+    /// A credited break ends the session. Nothing is emitted for an empty one, so one away never yields two.
+    mutating func endSession() -> [Effect] {
+        defer { sessionWork = 0; sessionTarget = nil }
+        guard sessionWork > 0 else { return [] }
+        return [.record(.sessionEnded(duration: sessionWork, target: sessionTarget ?? settings.workInterval))]
+    }
+
     mutating func resetWork() {
         activeWork = 0
         dueAtWork = settings.workInterval
@@ -280,6 +326,7 @@ public struct Scheduler: Sendable {
         default:
             return []
         }
+        fx.append(.record(.snoozed))
         snoozesUsed += 1
         resetSmartPause()
         dueAtWork = max(dueAtWork, activeWork) + seconds
@@ -317,6 +364,7 @@ public struct Scheduler: Sendable {
 
     mutating func beginBreak(_ info: BreakInfo) -> [Effect] {
         let fx = dismissWarning()
+        officeStartPending = state == .outsideOfficeHours
         state = .onBreak(info)
         return fx + flushDeferral() + [.startBreak(info), .playSound(.breakStart)]
     }
@@ -325,15 +373,29 @@ public struct Scheduler: Sendable {
     /// `endedAt` defaults to the last tick, for breaks ended by a command.
     mutating func finishBreak(_ outcome: BreakOutcome, thenWork: Bool = true, endedAt: TimeInterval? = nil) -> [Effect] {
         guard case .onBreak(let info) = state else { return [] }
+        defer { officeStartPending = false }
         markBreakEnd(endedAt ?? lastMono)
-        let fx: [Effect] = [.endBreak(outcome), .playSound(.breakEnd), .record(.breakEnded(info.kind, outcome, info.elapsed))]
+        var fx: [Effect] = [.endBreak(outcome), .playSound(.breakEnd), .record(.breakEnded(info.kind, outcome, info.elapsed))]
         lastAway?.undoable = false // undo would now rewind past this break
         preCredit = nil
         switch info.kind {
         case .short: cycleCount += 1; resetWork() // skipped breaks advance the counter too
         case .long: cycleCount = 0; resetWork()
-        case .custom: if outcome.isCredited && info.total >= settings.shortBreak { resetWork() } // a 5 s preview doesn't count
-        case .planned: if outcome.isCredited { resetWork() }
+        case .custom: if outcome.isCredited && info.total >= settings.shortBreak { resetWork(); fx += endSession() } // a 5 s preview doesn't count
+        case .planned: fx += endPlannedBreak(outcome, total: info.total)
+        }
+        if info.kind != .custom && info.kind != .planned && outcome.isCredited { fx += endSession() }
+        let inside = settings.officeHours.contains(plannedWall, calendar: calendar)
+        // A planned break can run outside office hours (Decision 2): it returns there, not to work.
+        if info.kind == .planned, thenWork, !inside {
+            state = .outsideOfficeHours
+            return fx
+        }
+        // Office hours began during the break: start the day as if the break had ended outside them.
+        if thenWork, officeStartPending, inside {
+            startOfficeDay()
+            state = .working
+            return fx
         }
         // resumeWork: an uncredited custom break keeps the old due, which may need the 15 s minimum.
         return thenWork ? fx + resumeWork() : fx
@@ -365,7 +427,7 @@ extension Command {
 
 extension SchedulerState {
     /// The state without its payload, so per-second updates don't count as transitions.
-    var phase: String {
+    public var phase: String {
         switch self {
         case .stopped: "stopped"
         case .working: "working"

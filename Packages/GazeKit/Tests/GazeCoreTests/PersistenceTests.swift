@@ -35,23 +35,23 @@ private func restored(_ launch: LaunchDecision, settings: GazeSettings = GazeSet
         let snap = SchedulerSnapshot(stateTag: "onBreak", activeWork: 0, dueAtWork: 1200, cycleCount: 0, snoozesUsed: 0,
                                      breakInfo: .init(kind: .short, total: 20, remaining: 8, skip: .after(5), endEarlyAt: 16, snoozable: true),
                                      breakElapsed: 12, pausedUntil: nil, savedAt: now - 3)
-        #expect(decideLaunch(stored: .init(snapshot: snap, cleanExit: false, uncleanExits: []), now: now, shortBreak: 20).0 == .abandonBreak(.taken))
+        #expect(decideLaunch(stored: .init(snapshot: snap, cleanExit: false, uncleanExits: []), now: now, shortBreak: 20).0 == .abandonBreak(snap, .taken))
     }
 
     @Test func uncleanEarlyInBreakCountsAsSkipped() {
         let s = snap("onBreak", info: .init(kind: .short, total: 20, remaining: 15, skip: .anytime, endEarlyAt: 16, snoozable: true))
-        #expect(decideLaunch(stored: stored(s, clean: false), now: now, shortBreak: 20).0 == .abandonBreak(.skipped))
+        #expect(decideLaunch(stored: stored(s, clean: false), now: now, shortBreak: 20).0 == .abandonBreak(s, .skipped))
     }
 
     @Test func uncleanInWarningCountdownOrHoldOffAbandons() {
         for tag in ["warning", "countdown", "holdingOff"] {
-            #expect(decideLaunch(stored: stored(snap(tag), clean: false), now: now, shortBreak: 20).0 == .abandonBreak(.skipped))
+            #expect(decideLaunch(stored: stored(snap(tag), clean: false), now: now, shortBreak: 20).0 == .abandonBreak(snap(tag), .skipped))
         }
     }
 
     @Test func cleanExitDuringBreakAlsoAbandons() {
         let s = snap("onBreak", info: .init(kind: .short, total: 20, remaining: 5, skip: .anytime, endEarlyAt: 16, snoozable: true))
-        #expect(decideLaunch(stored: stored(s, clean: true), now: now, shortBreak: 20).0 == .abandonBreak(.taken))
+        #expect(decideLaunch(stored: stored(s, clean: true), now: now, shortBreak: 20).0 == .abandonBreak(s, .taken))
     }
 
     @Test func uncleanWhileWorkingUsesDowntimeRule() {
@@ -133,6 +133,7 @@ private func restored(_ launch: LaunchDecision, settings: GazeSettings = GazeSet
         #expect(st.uncleanExits.isEmpty && st.cleanExit)
         #expect(st.snapshot.cycleCount == 0 && st.snapshot.snoozesUsed == 0 && st.snapshot.activeWork == 300)
         #expect(st.snapshot.breakInfo == nil && st.snapshot.pausedUntil == nil)
+        #expect(st.snapshot.sessionWork == nil && st.snapshot.plannedOnBreak == nil) // fields added in v2
     }
 
     // MARK: - Snapshot and restore
@@ -266,8 +267,42 @@ private func restored(_ launch: LaunchDecision, settings: GazeSettings = GazeSet
     // MARK: - abandonBreak and safe mode
 
     @Test func abandonBreakStartsFreshInterval() {
-        let sch = restored(.abandonBreak(.taken))
+        let sch = restored(.abandonBreak(snap("onBreak"), .taken))
         #expect(sch.state == .working && sch.secondsUntilDue == 1200)
+    }
+
+    private func breakInfo(_ kind: BreakKind, total: TimeInterval, remaining: TimeInterval) -> BreakInfo {
+        BreakInfo(kind: kind, total: total, remaining: remaining, skip: .anytime, endEarlyAt: 0.8 * total, snoozable: false)
+    }
+
+    @Test func abandonedTakenBreakRecordsItAndEndsTheSession() {
+        var s = snap("onBreak", info: breakInfo(.short, total: 20, remaining: 5)); s.sessionWork = 1200; s.sessionTarget = 1200
+        let sch = restored(.abandonBreak(s, .taken))
+        #expect(sch.launchEffects == [.record(.breakEnded(.short, .taken, 15)), .record(.sessionEnded(duration: 1200, target: 1200))])
+        #expect(sch.ongoingSession.duration == 0)
+    }
+
+    @Test func abandonedSkippedBreakKeepsTheSession() {
+        var s = snap("onBreak", info: breakInfo(.long, total: 300, remaining: 290)); s.sessionWork = 1500; s.sessionTarget = 1200
+        let sch = restored(.abandonBreak(s, .skipped))
+        #expect(sch.launchEffects == [.record(.breakEnded(.long, .skipped, 10))])
+        #expect(sch.ongoingSession == Session(duration: 1500, target: 1200)) // a skip doesn't end a session (Decision 6)
+    }
+
+    @Test func abandonedPlannedBreakRecordsItsOutcome() throws {
+        let id = UUID()
+        var s = snap("onBreak", info: breakInfo(.planned, total: 600, remaining: 100)); s.sessionWork = 900; s.plannedOnBreak = id
+        let back = try JSONDecoder().decode(SchedulerSnapshot.self, from: JSONEncoder().encode(s))
+        #expect(back.plannedOnBreak == id)
+        let sch = restored(.abandonBreak(back, .taken))
+        #expect(sch.launchEffects == [.record(.breakEnded(.planned, .taken, 500)), .record(.planned(id, .taken)),
+                                      .record(.sessionEnded(duration: 900, target: 1200))])
+        var early = s; early.breakInfo = breakInfo(.planned, total: 600, remaining: 500); early.breakElapsed = 100
+        #expect(restored(.abandonBreak(early, .skipped)).launchEffects == [.record(.breakEnded(.planned, .skipped, 100)), .record(.planned(id, .skipped))])
+    }
+
+    @Test func abandonedWarningRecordsNothing() {
+        #expect(restored(.abandonBreak(snap("warning"), .skipped)).launchEffects.isEmpty)
     }
 
     @Test func safeModeSchedulerIsInert() {

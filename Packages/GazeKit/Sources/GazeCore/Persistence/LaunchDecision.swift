@@ -6,8 +6,8 @@ public enum LaunchDecision: Equatable, Sendable {
     case restore(SchedulerSnapshot)
     /// The snapshot is restored first, then the downtime is credited as an away (rule 2).
     case creditAway(SchedulerSnapshot, away: TimeInterval)
-    /// A fresh full interval. The outcome is for the caller to record (kind and elapsed are in the stored snapshot).
-    case abandonBreak(BreakOutcome)
+    /// A fresh full interval. The scheduler's launch effects record the break (from the stored snapshot) with this outcome.
+    case abandonBreak(SchedulerSnapshot, BreakOutcome)
     case safeMode
 }
 
@@ -27,7 +27,7 @@ public func decideLaunch(stored: StoredState?, now: Date, shortBreak: TimeInterv
     // A break is never restored, even after a clean exit (quitting during a break ends it).
     if s.stateTag == "onBreak" || (!stored.cleanExit && ["warning", "countdown", "holdingOff"].contains(s.stateTag)) {
         let taken = s.breakInfo.map { (s.breakElapsed ?? $0.elapsed) >= 0.5 * $0.total } ?? false
-        return (.abandonBreak(taken ? .taken : .skipped), exits)
+        return (.abandonBreak(s, taken ? .taken : .skipped), exits)
     }
     // After a crash the snapshot may be up to one save interval stale, and that time may have been work.
     let downtime = now.timeIntervalSince(s.savedAt) - (stored.cleanExit ? 0 : snapshotInterval)
@@ -46,26 +46,46 @@ extension Scheduler {
         }
         return SchedulerSnapshot(stateTag: state.phase, activeWork: activeWork, dueAtWork: dueAtWork, cycleCount: cycleCount,
                                  snoozesUsed: snoozesUsed, breakInfo: info, breakElapsed: info?.elapsed,
-                                 pausedUntil: paused, savedAt: wall)
+                                 pausedUntil: paused, savedAt: wall, plannedResolved: plannedResolved,
+                                 sessionWork: sessionWork, sessionTarget: sessionTarget, plannedOnBreak: plannedOnBreak)
     }
 
     /// Starts from a launch decision. Emits nothing; the first tick shows whatever the restored state needs.
-    public init(settings: GazeSettings, calendar: Calendar, now: TickInput, launch: LaunchDecision) {
+    /// `plannedResolved` comes from the stored snapshot separately: `.abandonBreak` carries none, and a started
+    /// planned break is already in it, so an abandoned one stays resolved for its day.
+    public init(settings: GazeSettings, calendar: Calendar, now: TickInput, launch: LaunchDecision,
+                plannedResolved: [String: String] = [:]) {
         self.init(settings: settings, calendar: calendar, now: now)
+        self.plannedResolved = plannedResolved
         switch launch {
-        case .fresh, .abandonBreak: break
+        case .fresh: break
+        case .abandonBreak(let s, let outcome): launchEffects = abandon(s, outcome)
         case .safeMode: state = .safeMode
         case .restore(let s): restore(s, wall: now.wall)
         case .creditAway(let s, let away):
             restore(s, wall: now.wall)
-            // shortcut: the natural-break stats record is dropped at launch; the app may record it from lastAway.
-            _ = endAway(away)
+            launchEffects = endAway(away)
             if isWorkPhase { state = .working } // no toast was shown, so let the first tick re-enter warning
         }
     }
 
+    /// Records a break cut short by a quit. Decision 6: the session ends only if the recorded outcome is credited
+    /// (half the break or more ran, so `.taken`); otherwise it carries on into the fresh interval.
+    private mutating func abandon(_ s: SchedulerSnapshot, _ outcome: BreakOutcome) -> [Effect] {
+        sessionWork = s.sessionWork ?? s.activeWork
+        sessionTarget = s.sessionTarget ?? (sessionWork > 0 ? settings.workInterval : nil)
+        guard let info = s.breakInfo else { return [] } // a warning, countdown or hold-off: no break ran
+        var fx: [Effect] = [.record(.breakEnded(info.kind, outcome, s.breakElapsed ?? info.elapsed))]
+        if info.kind == .planned, let id = s.plannedOnBreak { fx.append(.record(.planned(id, outcome.isCredited ? .taken : .skipped))) }
+        // Same crediting as finishBreak: a custom break shorter than a short break (a preview) doesn't count.
+        if outcome.isCredited, info.kind != .custom || info.total >= settings.shortBreak { fx += endSession() }
+        return fx
+    }
+
     private mutating func restore(_ s: SchedulerSnapshot, wall: Date) {
         activeWork = s.activeWork
+        sessionWork = s.sessionWork ?? s.activeWork // an older file: the session began with the work
+        sessionTarget = s.sessionTarget ?? (sessionWork > 0 ? settings.workInterval : nil)
         dueAtWork = s.dueAtWork
         cycleCount = s.cycleCount
         snoozesUsed = s.snoozesUsed

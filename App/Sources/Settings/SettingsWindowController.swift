@@ -23,6 +23,7 @@ import UniformTypeIdentifiers
     private var window: NSWindow?
     private var model: SettingsModel?
     private let log = Logger(category: "settings")
+    private var appNames: [String: String] = [:] // display names never change while running
 
     /// The user asked for Settings, so activating is allowed here (never for a break).
     func show() {
@@ -37,6 +38,7 @@ import UniformTypeIdentifiers
         }
         let window = window ?? makeWindow(model)
         self.window = window
+        model.windowVisible = true
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless() // macOS may refuse the activation (cooperative activation); still bring the window above other apps
@@ -52,7 +54,9 @@ import UniformTypeIdentifiers
         if model.safeMode != safe { model.safeMode = safe }
     }
 
-    func windowWillClose(_ notification: Notification) { flush() }
+    func windowWillClose(_ notification: Notification) { model?.windowVisible = false; flush() }
+    func windowDidMiniaturize(_ notification: Notification) { model?.windowVisible = false }
+    func windowDidDeminiaturize(_ notification: Notification) { model?.windowVisible = true }
 
     private func makeWindow(_ model: SettingsModel) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 880, height: 600),
@@ -75,6 +79,12 @@ import UniformTypeIdentifiers
         a.setLaunchAtLogin = { try LoginItem.setEnabled($0) }
         a.loginItemRow = { LoginItem.row }
         a.openLoginItemsSettings = { SMAppService.openSystemSettingsLoginItems() }
+        a.websitePermissionNeeded = { [weak self] in self?.engine?.websites.needsPermission ?? [] }
+        a.openAutomationSettings = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) }
+        a.calendarPermissionNeeded = { [weak self] in self?.engine?.calendar.needsPermission ?? false }
+        a.openCalendarSettings = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!) }
+        a.statsSnapshot = { [weak self] in self?.statsSnapshot() ?? StatsSnapshot() }
+        a.deleteAllStats = { [weak self] in self?.engine?.recorder.deleteAll() }
         a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
         a.showWelcome = { OnboardingWindowController.shared.show() }
         a.resume = { [weak self] in self?.engine?.send(.resume) }
@@ -88,6 +98,9 @@ import UniformTypeIdentifiers
             return panel.runModal() == .OK ? panel.url : nil
         }
         a.previewSound = { [weak self] choice, volume in self?.engine?.previewSound(choice, volume: volume) }
+        a.testHook = { [weak self] in self?.engine?.testHook($0) }
+        a.installCLI = { await CLIInstaller.chooseAndInstall() }
+        a.previewReminder = { [weak self] in self?.engine?.previewReminder($0) }
         a.cameras = { CameraSignal.devices() }
         a.exportSettings = { [weak self] in self?.exportSettings() }
         a.importSettings = { [weak self] in self?.importSettings() }
@@ -97,6 +110,19 @@ import UniformTypeIdentifiers
             NSWorkspace.shared.activateFileViewerSelecting([Paths.support.appending(path: "settings.json")])
         }
         return a
+    }
+
+    private func statsSnapshot() -> StatsSnapshot {
+        var s = StatsSnapshot()
+        guard let recorder = engine?.recorder else { return s }
+        s.days = recorder.recentDays
+        s.todayScore = recorder.todayScore
+        s.ongoing = recorder.ongoing.flatMap { $0.duration > 0 ? $0 : nil }
+        for id in Set(s.days.flatMap { $0.stats.apps.keys }) where appNames[id] == nil {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { appNames[id] = FileManager.default.displayName(atPath: url.path) }
+        }
+        s.appNames = appNames
+        return s
     }
 
     private static func choose(files: Bool) -> URL? {

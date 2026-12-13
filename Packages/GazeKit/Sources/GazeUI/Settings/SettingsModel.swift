@@ -2,6 +2,15 @@ import GazeCore
 import Observation
 import SwiftUI
 
+/// What the Stats page shows, read fresh every few seconds.
+public struct StatsSnapshot {
+    public var days: [(key: String, stats: DayStats)] = []
+    public var todayScore: Int?
+    public var ongoing: Session?
+    public var appNames: [String: String] = [:]
+    public init() {}
+}
+
 /// What the Settings pages ask the app to do. The app target fills these in; previews and tests use the defaults.
 public struct SettingsActions {
     /// Saves and applies validated settings (spec §9: every change saves debounced 300 ms).
@@ -11,6 +20,15 @@ public struct SettingsActions {
     /// The system's current login-item state (read each time the General page appears).
     public var loginItemRow: () -> LoginItemRow = { .toggle(on: false) }
     public var openLoginItemsSettings: () -> Void = {}
+    /// Browsers whose Automation permission was refused on the last poll.
+    public var websitePermissionNeeded: () -> Set<String> = { [] }
+    public var openAutomationSettings: () -> Void = {}
+    /// Calendar access was denied or restricted while Calendar Smart Pause is on.
+    public var calendarPermissionNeeded: () -> Bool = { false }
+    public var openCalendarSettings: () -> Void = {}
+    public var statsSnapshot: () -> StatsSnapshot = { StatsSnapshot() }
+    /// Erases every stored stat, on disk and in memory.
+    public var deleteAllStats: () -> Void = {}
     public var previewBreak: () -> Void = {}
     /// Bundle ids of apps the user picked, or empty if cancelled.
     public var chooseApps: () -> [String] = { [] }
@@ -23,6 +41,12 @@ public struct SettingsActions {
     public var chooseSoundFile: () -> URL? = { nil }
     /// Plays a choice at the volume now, muted or not (the preview button).
     public var previewSound: (SoundChoice, Double) -> Void = { _, _ in }
+    /// Shows a reminder on screen now (the Preview button).
+    public var previewReminder: (Reminder) -> Void = { _ in }
+    /// Runs a hook now with a sample breakStart event (the Test button).
+    public var testHook: (Hook) -> Void = { _ in }
+    /// Asks for a folder, installs the command-line tool and returns the result text; nil if cancelled.
+    public var installCLI: () async -> CLIInstallResult? = { nil }
     public var systemSounds: () -> [String] = { SoundPolicy.cachedSystemSoundNames }
     public var exportSettings: () -> Void = {}
     public var importSettings: () -> Void = {}
@@ -35,6 +59,10 @@ public struct SettingsActions {
     public init(commit: @escaping (GazeSettings) -> Void) { self.commit = commit }
 }
 
+/// What the Install command-line tool row shows afterwards.
+public struct CLIInstallResult: Sendable { public var text: String; public var failed: Bool
+    public init(text: String, failed: Bool) { self.text = text; self.failed = failed } }
+
 /// The in-progress settings the pages edit. Edits commit after a quiet `debounce`, validated and with the preset normalized.
 @Observable @MainActor public final class SettingsModel {
     public var settings: GazeSettings {
@@ -42,6 +70,8 @@ public struct SettingsActions {
     }
     /// The scheduler is in safe mode after a crash loop: the window shows a banner with Resume.
     public var safeMode = false
+    /// True while the Settings window is on screen; the Stats page refreshes only then.
+    public var windowVisible = false
     @ObservationIgnored public var actions: SettingsActions
     @ObservationIgnored public var debounce: Duration = .milliseconds(300)
     @ObservationIgnored private var committed: GazeSettings

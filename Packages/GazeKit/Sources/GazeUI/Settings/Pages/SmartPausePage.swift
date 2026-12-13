@@ -1,9 +1,11 @@
+import AppKit
 import GazeCore
 import SwiftUI
 
 struct SmartPausePage: View {
     @Bindable var model: SettingsModel
     @State private var cameras: [(uid: String, name: String)] = []
+    @State private var calendarDenied = false
 
     var body: some View {
         Form {
@@ -15,6 +17,27 @@ struct SmartPausePage: View {
                 Toggle("Fullscreen apps and games", isOn: $model.settings.smartPause.fullscreen)
                 Toggle("Deep-focus apps", isOn: $model.settings.smartPause.deepFocus)
             }
+            Section("Calendar events") {
+                Toggle("Calendar events", isOn: $model.settings.smartPause.calendar)
+                Toggle("Hide event titles", isOn: $model.settings.smartPause.hideCalendarTitles)
+                    .disabled(!model.settings.smartPause.calendar).padding(.leading, Tokens.space[3])
+                if model.settings.smartPause.calendar && calendarDenied {
+                    HStack {
+                        Label("Needs calendar access", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Spacer()
+                        Button("Open Settings", action: model.actions.openCalendarSettings)
+                    }
+                }
+                Text("Delays breaks during a timed event that has guests or a call link. Event details stay on your Mac.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Screen sharing") {
+                Toggle("Screen recording apps (best effort)", isOn: $model.settings.smartPause.sharing)
+                Text("Delays breaks while a listed app holds a display assertion or the macOS screenshot tool is running. The screenshot tool can keep running after a screenshot, and QuickTime holds a display assertion while playing a movie.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            StringListEditor(title: "Screen recording apps to watch", items: $model.settings.smartPause.sharingApps,
+                             chooseApps: model.actions.chooseApps)
             Section("Timing") {
                 Stepper("Idle after \(durationText(model.settings.idleThreshold))",
                         value: minutes($model.settings.idleThreshold), in: 1...60)
@@ -67,6 +90,17 @@ struct SmartPausePage: View {
         }
         .formStyle(.grouped)
         .onAppear { cameras = model.actions.cameras() }
+        // The macOS prompt can take any time to answer, so poll the live status while the toggle is on.
+        .task(id: model.settings.smartPause.calendar) {
+            while model.settings.smartPause.calendar, !Task.isCancelled {
+                calendarDenied = model.actions.calendarPermissionNeeded()
+                try? await Task.sleep(for: .seconds(1))
+            }
+            calendarDenied = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            calendarDenied = model.actions.calendarPermissionNeeded()
+        }
     }
 
     /// Connected cameras, plus ignored ones that are unplugged (so they can still be un-ignored).

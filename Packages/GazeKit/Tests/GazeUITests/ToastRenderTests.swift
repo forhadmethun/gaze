@@ -44,6 +44,27 @@ import Testing
         #expect(ToastMode.derive(state: .warning(secondsLeft: 15), fullShowing: false, autoHidden: false, overtime: 10) == .compact)
     }
 
+    private static let prompt = PlannedPrompt(id: UUID(), name: "Lunch", symbol: "fork.knife", remaining: 1500)
+
+    @Test func plannedPromptTakesPriorityOverEveryMode() {
+        let p = Self.prompt
+        for state in [SchedulerState.working, .warning(secondsLeft: 40), .countdown(3), .deferred([.video(app: "TV")]), .paused(until: nil)] {
+            #expect(ToastMode.derive(state: state, fullShowing: true, autoHidden: false, overtime: 10, plannedPrompt: p) == .plannedPrompt(p))
+        }
+        #expect(ToastMode.derive(state: .working, fullShowing: false, autoHidden: false, overtime: nil, plannedPrompt: nil) == .hidden)
+    }
+
+    @Test func plannedPromptCopyAndButtons() {
+        #expect(ToastView.promptTitle(Self.prompt) == "Lunch — 25 min left")
+        #expect(ToastView.promptAnnouncement(Self.prompt) == "Lunch. 25 minutes left. Start now, snooze 5 minutes, or skip today.")
+        #expect(ToastView.promptButtons == ["Start now", "Snooze 5", "Skip today"])
+        let model = ToastModel()
+        model.mode = .plannedPrompt(Self.prompt)
+        for scheme in [ColorScheme.light, .dark] {
+            #expect(ImageRenderer(content: ToastView(model: model).environment(\.colorScheme, scheme)).nsImage != nil)
+        }
+    }
+
     @Test func linesRotate() {
         #expect(ToastView.line(from: [], index: 3) == ToastView.defaultLine)
         #expect(ToastView.line(from: ["", "  "], index: 0) == ToastView.defaultLine)

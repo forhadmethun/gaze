@@ -9,10 +9,12 @@ import os
     private let panels: BreakPanelController
     private let toast = ToastPanelController()
     private let cursor = CursorPillController()
+    let reminders = ReminderPanelController()
     private var toastFullUntil: TimeInterval? // mono end of the 10 s card
     private var toastAutoHidden = false // the card timed out in this warning: quiet until T−15
     private var toastsShown = 0
     private var breakToken = 0 // changes at every break start and end, so a late folder pick can tell it is stale
+    private var plannedPrompt: PlannedPrompt?
     private var overtime: (minutes: Int, until: TimeInterval)?
     private let pickerStore = PickerStore(directory: Paths.support)
     private lazy var picker = pickerStore.load()
@@ -22,17 +24,26 @@ import os
 
     init(panels: BreakPanelController) {
         self.panels = panels
-        toast.model.onStartNow = { [weak self] in self?.engine?.send(.startBreakNow) }
-        toast.model.onSnooze = { [weak self] s in self?.engine?.send(.snooze(s)) }
+        // While the warning is a planned one, Start now starts that planned break.
+        toast.model.onStartNow = { [weak self] in
+            guard let engine = self?.engine else { return }
+            engine.send(plainBreakCommand(.startBreakNow, plannedWarning: engine.scheduler.plannedWarning?.id))
+        }
+        toast.model.onSnooze = { [weak self] s in self?.engine?.send(.snooze(s)) } // hidden during a planned heads-up (canSnooze)
+        toast.model.onPromptStart = { [weak self] in self?.engine?.send(.plannedStart($0)) }
+        toast.model.onPromptSnooze = { [weak self] in self?.engine?.send(.plannedSnooze($0)) }
+        toast.model.onPromptSkip = { [weak self] in self?.engine?.send(.plannedSkipToday($0)) }
     }
 
     func run(_ effects: [Effect]) {
         for effect in effects where effect != .persist { // Engine saves on .persist
             switch effect {
-            case .startBreak(let info): breakToken += 1; panels.show(info, model: model(info))
+            case .startBreak(let info): breakToken += 1; plannedPrompt = nil; reminders.setBreakShowing(true); panels.show(info, model: model(info)) // no prompt over a break
             case .updateBreak(let info): panels.update(info)
-            case .endBreak(let outcome): breakToken += 1; panels.hide(after: outcome)
+            case .endBreak(let outcome): breakToken += 1; panels.hide(after: outcome); reminders.setBreakShowing(false)
             case .showToast(let kind, let n): showToast(kind, secondsLeft: n)
+            case .showPlannedPrompt(let p): showPrompt(p)
+            case .hidePlannedPrompt: plannedPrompt = nil
             case .hideToast: toastFullUntil = nil; toastAutoHidden = false
             case .hideCountdown: toastAutoHidden = false // back to warning without a new card: show the compact pill
             case .overtimeNudge(let m): overtime = (m, Engine.mono() + 8)
@@ -55,23 +66,34 @@ import os
                                         .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 
+    private func showPrompt(_ p: PlannedPrompt) {
+        plannedPrompt = p
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: ToastView.promptAnnouncement(p),
+                                        .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
     /// Toast and cursor pill follow the scheduler state each run, not only effects (a missed showToast still warns).
     private func updateWarningUI() {
         guard let engine else { return }
-        let now = Engine.mono(), state = engine.scheduler.state, kind = engine.scheduler.nextBreakKind
+        let now = Engine.mono(), kind = engine.scheduler.warningKind
+        // A planned heads-up lives outside `state` (Task 5): present it as the matching warning state.
+        var state = engine.scheduler.state
+        if let w = engine.scheduler.plannedWarning { state = w.holdingOff ? .holdingOff : w.countdown ? .countdown(w.secondsLeft) : .warning(secondsLeft: w.secondsLeft) }
         if let until = toastFullUntil, now >= until { toastFullUntil = nil; toastAutoHidden = true }
         if let o = overtime, now >= o.until { overtime = nil }
         let m = toast.model
         // Assign only on change: every @Observable write invalidates the view, and this runs once a second.
         func set<T: Equatable>(_ key: ReferenceWritableKeyPath<ToastModel, T>, _ value: T) { if m[keyPath: key] != value { m[keyPath: key] = value } }
-        let mode = ToastMode.derive(state: state, fullShowing: toastFullUntil != nil, autoHidden: toastAutoHidden, overtime: overtime?.minutes)
+        let mode = ToastMode.derive(state: state, fullShowing: toastFullUntil != nil, autoHidden: toastAutoHidden, overtime: overtime?.minutes,
+                                  plannedPrompt: plannedPrompt)
         if case .overtime = mode {} else { overtime = nil } // a state change (break, hard reason) drops the nudge for good
         set(\.mode, mode)
         if case .warning(let n) = state { set(\.secondsLeft, n) } else if case .countdown(let n) = state { set(\.secondsLeft, n) }
         set(\.kind, kind)
         set(\.warnLead, engine.warnLead)
         set(\.snoozeOptions, engine.settings.snoozeOptions)
-        set(\.canSnooze, engine.scheduler.snoozesRemaining > 0)
+        set(\.canSnooze, engine.scheduler.snoozesRemaining > 0 && engine.scheduler.plannedWarning == nil) // a planned heads-up snoozes only from its prompt
         toast.refresh()
         switch state {
         case .countdown(let n): cursor.show(kind: kind, count: n)
@@ -81,7 +103,7 @@ import os
     }
 
     /// Emergency exits never depend on the scheduler agreeing: the panels go regardless.
-    func forceEmergencyHide() { breakToken += 1; panels.hide(after: .emergency) }
+    func forceEmergencyHide() { breakToken += 1; panels.hide(after: .emergency); reminders.setBreakShowing(false) }
 
     private func model(_ info: BreakInfo) -> BreakViewModel {
         // One headline and idea per break, shared by every screen.

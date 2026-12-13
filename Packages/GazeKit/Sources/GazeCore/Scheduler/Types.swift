@@ -32,22 +32,27 @@ public struct AwayEvent: Sendable, Equatable {
 }
 
 public enum PauseReason: Hashable, Sendable {
-    case meeting(app: String), camera(device: String), presenting, calendar // hard
+    case meeting(app: String), camera(device: String), presenting, calendar(title: String?) // hard
+    case sharing(app: String?), planned(name: String) // hard
     case video(app: String), fullscreen(app: String), game(app: String), deepFocus(app: String), focus // soft
 
     public var isHard: Bool {
         switch self {
-        case .meeting, .camera, .presenting, .calendar: true
+        case .meeting, .camera, .presenting, .calendar, .sharing, .planned: true
         case .video, .fullscreen, .game, .deepFocus, .focus: false
         }
     }
+
+    public var isPlanned: Bool { if case .planned = self { true } else { false } }
 
     public var label: String {
         switch self {
         case .meeting(let app): "Meeting · \(app)"
         case .camera(let device): "Camera · \(device)"
         case .presenting: "Presenting"
-        case .calendar: "Calendar"
+        case .calendar(let title): title.map { "Calendar · \($0)" } ?? "Calendar"
+        case .sharing(let app): app.map { "Sharing · \($0)" } ?? "Sharing"
+        case .planned(let name): "Planned · \(name)"
         case .video(let app): "Video · \(app)"
         case .fullscreen(let app): "Fullscreen · \(app)"
         case .game(let app): "Gaming · \(app)"
@@ -84,10 +89,28 @@ public enum SchedulerState: Equatable, Sendable {
 
 public enum SoundEvent: Equatable, Sendable { case headsUp, breakStart, breakEnd }
 
-public enum StatsEvent: Equatable, Sendable {
+public enum StatsEvent: Equatable, Sendable, Codable {
     case breakEnded(BreakKind, BreakOutcome, TimeInterval)
     case naturalBreak(BreakKind, TimeInterval)
     case deferred(TimeInterval)
+    case planned(UUID, PlannedOutcome)
+    case sessionEnded(duration: TimeInterval, target: TimeInterval)
+    case snoozed
+    /// Reverses a natural break (the menu's undo); `removesSession` when that credit also ended a session; `duration` is the break time to take back (nil in old logs).
+    case naturalBreakUndone(removesSession: Bool, duration: TimeInterval?)
+}
+
+public enum PlannedOutcome: Codable, Equatable, Sendable { case taken, autoCompleted, skipped }
+
+/// The late pick-up card: Start now / Snooze 5 / Skip today. `remaining` is what Start now would run.
+public struct PlannedPrompt: Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var symbol: String
+    public var remaining: TimeInterval
+    public init(id: UUID, name: String, symbol: String, remaining: TimeInterval) {
+        self.id = id; self.name = name; self.symbol = symbol; self.remaining = remaining
+    }
 }
 
 public enum Effect: Equatable, Sendable {
@@ -95,6 +118,7 @@ public enum Effect: Equatable, Sendable {
     case showCountdown(Int, BreakKind), showHoldOff, hideCountdown
     case startBreak(BreakInfo), updateBreak(BreakInfo), endBreak(BreakOutcome)
     case overtimeNudge(minutes: Int)
+    case showPlannedPrompt(PlannedPrompt), hidePlannedPrompt
     case playSound(SoundEvent)
     case record(StatsEvent)
     case persist
@@ -103,6 +127,7 @@ public enum Effect: Equatable, Sendable {
 public enum Command: Sendable {
     case startBreakNow, startNextBreak(BreakSource), customBreak(TimeInterval, BreakSource), snooze(TimeInterval), skip, endEarly, emergencyExit
     case pause(PauseDuration), resume, start, stop, undoLastAway, enterSafeMode
+    case plannedStart(UUID), plannedSnooze(UUID), plannedSkipToday(UUID)
 }
 
 public enum PauseDuration: Sendable { case minutes(Int), untilTomorrow, indefinitely }

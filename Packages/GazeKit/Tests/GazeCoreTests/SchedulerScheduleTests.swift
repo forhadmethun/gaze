@@ -132,3 +132,40 @@ private func startsBreak(_ effects: [Effect]) -> Bool {
     h.setWall(h.clock.wall.addingTimeInterval(7200)); h.advance(1); #expect(h.scheduler.secondsUntilDue == 599)
     h.setWall(h.clock.wall.addingTimeInterval(-86400)); h.advance(1); #expect(h.scheduler.secondsUntilDue == 598)
 }
+
+@Test func lockAcrossOfficeStartCreditsOnlyInHoursAway() {
+    var h = Harness(settings: settings(weekdays9to5), wall: date("2026-12-14 18:00:00"))
+    h.advance(1, Activity(events: [.init(kind: .lock, mono: h.mono)])) // locked overnight, outside hours
+    h.jump(53998, idle: 0) // Tuesday 08:59:59, still locked
+    h.advance(1) // 09:00:00: hours start
+    h.advance(599)
+    let e = h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)])) // 09:10:00, stamped 09:09:59
+    #expect(e.contains(.record(.naturalBreak(.short, 599)))) // the in-hours part, not 15 h
+}
+
+@Test func lockAcrossOfficeStartIgnoresOvernightIdle() { // macOS keeps counting HID idle while locked
+    var h = Harness(settings: settings(weekdays9to5), wall: date("2026-12-14 18:00:00"))
+    h.advance(1, Activity(events: [.init(kind: .lock, mono: h.mono)]))
+    h.jump(53998, idle: 53998) // Tuesday 08:59:59
+    h.advance(1, Activity(idleSeconds: 54000)) // 09:00:00: hours start
+    for i in 1...599 { h.advance(1, Activity(idleSeconds: 54000 + TimeInterval(i))) }
+    let e = h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)])) // 09:10:00, stamped 09:09:59
+    #expect(e.contains(.record(.naturalBreak(.short, 599)))) // idle can't backdate the away before the office start
+}
+
+// MARK: - Final review: sessions end with office hours
+
+@Test func leavingHoursEndsTheSession() {
+    var s = settings(weekdays9to5); s.workInterval = 3000
+    var h = Harness(settings: s, wall: date("2026-12-14 16:30:00"))
+    let evening = h.advance(1800) // through 17:00:00
+    #expect(h.scheduler.state == .outsideOfficeHours)
+    let ended = evening.filter { if case .record(.sessionEnded) = $0 { true } else { false } }
+    #expect(ended == [.record(.sessionEnded(duration: 1800, target: 3000))])
+    h.setWall(date("2026-12-15 08:50:00")); h.advance(600) // back before the start, into hours at 09:00
+    #expect(h.scheduler.state == .working)
+    let morning = h.advance(3100) // the first break is due at 09:50 and taken
+    let next = morning.filter { if case .record(.sessionEnded) = $0 { true } else { false } }
+    #expect(next.count == 1)
+    if case .record(.sessionEnded(let d, let t)) = next.first { #expect(d <= 3000 && t == 3000) }
+}

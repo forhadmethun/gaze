@@ -14,7 +14,7 @@ import GazeCore
             ("Stopped", [.stop]),
             ("Safe mode", [.enterSafeMode]),
         ]
-        for (title, cs) in commands { force.addItem(ClosureMenuItem(title) { cs.forEach(engine.send) }) }
+        for (title, cs) in commands { force.addItem(ClosureMenuItem(title) { cs.forEach { engine.send($0) } }) }
         force.addItem(ClosureMenuItem("Paused", submenu: StatusItemController.pauseMenu(engine)))
         menu.addItem(ClosureMenuItem("Force state", submenu: force))
         let short = ClosureMenuItem("Short timers (work 30 s, break 10 s, toast 10 s)") { engine.shortTimers.toggle() }

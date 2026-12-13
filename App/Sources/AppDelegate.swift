@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var engine: Engine?
     private var statusItem: StatusItemController?
     private var hotKey: EmergencyHotKey?
+    private var hotKeys: HotKeyCenter?
     private var pendingURLs: [URL] = []
     private let watchdog = Watchdog()
 
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Fullscreen runs before deep focus, which reads its poll for this tick.
         let fullscreen = FullscreenSignal(enabled: { sp().fullscreen },
                                           shouldPoll: { [weak self] in poll() && (sp().fullscreen || self?.engine?.frontmostNeedsFullscreen == true) })
+        let calendar = CalendarSignal(enabled: { sp().calendar }, hideTitles: { sp().hideCalendarTitles })
         let engine = Engine(settings: SettingsStore(directory: Paths.support), state: StateStore(directory: Paths.support),
                             hub: SignalHub(signals: [
                                 IdleSignal(), AwayEventSignal(), HoldOffSignal(),
@@ -31,8 +33,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 fullscreen,
                                 DeepFocusSignal(enabled: { sp().deepFocus }, apps: { sp().deepFocusApps },
                                                 fullscreenBundleID: { [weak fullscreen] in fullscreen?.fullscreenBundleID }),
-                                presenting,
-                            ]), presenting: presenting, runner: runner)
+                                presenting, FocusFilterSignal.shared, calendar,
+                                SharingSignal(enabled: { sp().sharing }, shouldPoll: poll, watched: { sp().sharingApps }),
+                            ]), presenting: presenting, calendar: calendar, runner: runner)
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine
         let statusItem = StatusItemController(engine: engine, openSettings: { [weak self] in self?.showSettings() })
@@ -48,8 +51,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LoginItem.sync(engine)
         statusItem.refresh()
         self.engine = engine
+        IntentBridge.engine = engine
+        // A relaunch, or a launch by the Focus, with a stored Focus: reconcile it the way perform() would.
+        let focus = UserDefaults.standard.string(forKey: Engine.focusFilterModeKey).flatMap(FocusDecision.Mode.init) ?? .noChange
+        engine.applyFocus(focus)
         self.statusItem = statusItem
         self.hotKey = hotKey
+        // After the emergency key: Carbon calls the newest handler first, and ours passes on ids it doesn't own.
+        let hotKeys = HotKeyCenter(engine: engine)
+        hotKeys.apply()
+        self.hotKeys = hotKeys
         SettingsWindowController.shared.engine = engine
         OnboardingWindowController.shared.engine = engine
         if !engine.settings.onboardingDone { OnboardingWindowController.shared.show() }

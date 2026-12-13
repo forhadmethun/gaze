@@ -96,7 +96,8 @@ public enum SoundPolicy {
     /// Silent while a hard reason holds (spec §8.1): deferred for one, a hard reason in the live activity, or "I'm presenting".
     public static func isMuted(state: SchedulerState, activity: Activity, presenting: Bool) -> Bool {
         if presenting || !activity.hardReasons.isEmpty { return true }
-        if case .deferred(let reasons) = state { return reasons.contains(where: \.isHard) }
+        // A planned break is a wait, not a call: it doesn't mute (Decision 4).
+        if case .deferred(let reasons) = state { return reasons.contains { $0.isHard && !$0.isPlanned } }
         return false
     }
 
@@ -150,6 +151,8 @@ public struct SmartPauseSettings: Codable, Equatable, Sendable {
     public var cameraIgnoreDeviceIDs: [String]
     public var videoHolderIgnore: [String]
     public var deepFocusApps: [DeepFocusApp]
+    public var calendar = false, hideCalendarTitles = false, sharing = false
+    public var sharingApps: [String]
 
     public init(
         meeting: Bool = true, video: Bool = true, fullscreen: Bool = true, deepFocus: Bool = true,
@@ -157,12 +160,15 @@ public struct SmartPauseSettings: Codable, Equatable, Sendable {
         micIgnoreBundleIDs: [String] = SmartPauseSettings.defaultMicIgnore,
         cameraIgnoreDeviceIDs: [String] = [],
         videoHolderIgnore: [String] = SmartPauseSettings.defaultVideoHolderIgnore,
-        deepFocusApps: [DeepFocusApp] = []
+        deepFocusApps: [DeepFocusApp] = [],
+        calendar: Bool = false, hideCalendarTitles: Bool = false, sharing: Bool = false,
+        sharingApps: [String] = SmartPauseSettings.defaultSharingApps
     ) {
         self.meeting = meeting; self.video = video; self.fullscreen = fullscreen; self.deepFocus = deepFocus
         self.videoFrontmostOnly = videoFrontmostOnly
         self.micIgnoreBundleIDs = micIgnoreBundleIDs; self.cameraIgnoreDeviceIDs = cameraIgnoreDeviceIDs
         self.videoHolderIgnore = videoHolderIgnore; self.deepFocusApps = deepFocusApps
+        self.calendar = calendar; self.hideCalendarTitles = hideCalendarTitles; self.sharing = sharing; self.sharingApps = sharingApps
     }
 
     // Talon, Superwhisper, MacWhisper, Wispr Flow. Bundle ids not verified against the apps.
@@ -174,11 +180,15 @@ public struct SmartPauseSettings: Codable, Equatable, Sendable {
         "caffeinate", "com.if.Amphetamine", "info.marcel-dierkes.KeepingYouAwake",
         "com.sindresorhus.Lungo", "powerd",
     ]
+    public static let defaultSharingApps = [
+        "com.obsproject.obs-studio", "com.loom.desktop", "pl.maketheweb.cleanshotx", "com.apple.QuickTimePlayerX",
+    ]
     public static let `default` = SmartPauseSettings()
 
     private enum CodingKeys: String, CodingKey {
         case meeting, video, fullscreen, deepFocus, videoFrontmostOnly
         case micIgnoreBundleIDs, cameraIgnoreDeviceIDs, videoHolderIgnore, deepFocusApps
+        case calendar, hideCalendarTitles, sharing, sharingApps
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -192,6 +202,10 @@ public struct SmartPauseSettings: Codable, Equatable, Sendable {
         cameraIgnoreDeviceIDs = try c.decodeIfPresent([String].self, forKey: .cameraIgnoreDeviceIDs) ?? d.cameraIgnoreDeviceIDs
         videoHolderIgnore = try c.decodeIfPresent([String].self, forKey: .videoHolderIgnore) ?? d.videoHolderIgnore
         deepFocusApps = try c.decodeIfPresent([DeepFocusApp].self, forKey: .deepFocusApps) ?? d.deepFocusApps
+        calendar = try c.decodeIfPresent(Bool.self, forKey: .calendar) ?? d.calendar
+        hideCalendarTitles = try c.decodeIfPresent(Bool.self, forKey: .hideCalendarTitles) ?? d.hideCalendarTitles
+        sharing = try c.decodeIfPresent(Bool.self, forKey: .sharing) ?? d.sharing
+        sharingApps = try c.decodeIfPresent([String].self, forKey: .sharingApps) ?? d.sharingApps
     }
 }
 
@@ -212,6 +226,10 @@ public struct GazeSettings: Codable, Equatable, Sendable {
     public var content = ContentSettings.default
     public var sounds = SoundSettings.default
     public var showOnAllDisplays = true, launchAtLogin = false, onboardingDone = false
+    public var reminders = ReminderSettings()
+    public var plannedBreaks: [PlannedBreak] = []
+    public var stats = StatsSettings()
+    public var automation = AutomationSettings()
 
     public init() {}
 
@@ -237,8 +255,24 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.officeHours.days = officeHours.days.filter { (1...7).contains($0) }
         s.tomorrowFallbackHour = min(max(tomorrowFallbackHour, 0), 23)
         if s.officeHours.enabled && s.officeHours.days.isEmpty { s.officeHours.days = OfficeHours.default.days }
+        var seen = Set<String>()
+        s.smartPause.sharingApps = smartPause.sharingApps.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && seen.insert($0).inserted }
+        s.reminders.custom = Array(reminders.custom.prefix(5))
+        s.reminders.posture.interval = Self.clampedInterval(reminders.posture.interval)
+        s.reminders.blink.interval = Self.clampedInterval(reminders.blink.interval)
+        s.reminders.custom = s.reminders.custom.map { var r = $0; r.interval = Self.clampedInterval(r.interval); return r }
+        s.stats.retentionDays = min(max(stats.retentionDays, 30), 3650)
+        var plannedIDs = Set<UUID>() // a duplicate id would share one resolved-today entry: the first keeps it
+        s.plannedBreaks = plannedBreaks.filter { plannedIDs.insert($0.id).inserted }.map { var b = $0; b.duration = b.duration.isFinite ? min(max(b.duration, 60), 7200) : 60; b.days = b.days.filter { (1...7).contains($0) }; return b }
+        // The later of two overlapping enabled breaks (array order) loses.
+        for i in s.plannedBreaks.indices where s.plannedBreaks[i].enabled {
+            if s.plannedBreaks[..<i].contains(where: { $0.enabled && $0.overlaps(s.plannedBreaks[i]) }) { s.plannedBreaks[i].enabled = false }
+        }
+        s.automation.hotKeys = automation.hotKeys.mapValues(\.masked).filter { hotKeyRejection($0.value) == nil }
         return s
     }
+
+    private static func clampedInterval(_ t: TimeInterval) -> TimeInterval { min(max(t.isFinite ? t : 1800, 60), 14400) }
 
     /// Blank rows stay: the editor writes the validated value back, and a row the user just added must not vanish.
     /// Whoever uses the content filters blanks (MessagePicker, ToastView.line).
@@ -254,6 +288,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         case maxSoftDeferral, holdOffCap, officeHours, tomorrowFallbackHour, smartPause
         case menuBarStyle, menuBarMode, hideMenuBarIcon, appearance, content, sounds
         case showOnAllDisplays, launchAtLogin, onboardingDone
+        case reminders, plannedBreaks, stats, automation
     }
 
     /// Synthesized encoding drops nil keys, so a "Never" `maxSoftDeferral` would reload as the default. Write it as null.
@@ -274,6 +309,8 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         try c.encode(appearance, forKey: .appearance); try c.encode(content, forKey: .content); try c.encode(sounds, forKey: .sounds)
         try c.encode(showOnAllDisplays, forKey: .showOnAllDisplays); try c.encode(launchAtLogin, forKey: .launchAtLogin)
         try c.encode(onboardingDone, forKey: .onboardingDone)
+        try c.encode(reminders, forKey: .reminders); try c.encode(plannedBreaks, forKey: .plannedBreaks)
+        try c.encode(stats, forKey: .stats); try c.encode(automation, forKey: .automation)
     }
 
     public init(from decoder: Decoder) throws {
@@ -309,5 +346,9 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         showOnAllDisplays = try c.decodeIfPresent(Bool.self, forKey: .showOnAllDisplays) ?? d.showOnAllDisplays
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
         onboardingDone = try c.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? d.onboardingDone
+        reminders = try c.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? d.reminders
+        plannedBreaks = try c.tolerantArray(PlannedBreak.self, forKey: .plannedBreaks) ?? d.plannedBreaks
+        stats = try c.decodeIfPresent(StatsSettings.self, forKey: .stats) ?? d.stats
+        automation = try c.decodeIfPresent(AutomationSettings.self, forKey: .automation) ?? d.automation
     }
 }

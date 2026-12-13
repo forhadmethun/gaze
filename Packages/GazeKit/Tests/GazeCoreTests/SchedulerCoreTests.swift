@@ -151,7 +151,7 @@ struct SchedulerCoreTests {
         var h = Harness(settings: .preset(.deepFocus)); h.advance(2700)
         let e = h.send(.snooze(300))
         #expect(e.contains(.endBreak(.snoozed)))
-        #expect(!e.contains { if case .record = $0 { true } else { false } })
+        #expect(e.filter { if case .record = $0 { true } else { false } } == [.record(.snoozed)]) // no break outcome, only the snooze
         #expect(h.scheduler.state == .working)
         #expect(h.scheduler.secondsUntilDue == 300); #expect(h.scheduler.snoozesRemaining == 2)
         h.advance(300); h.advance(30) // the same short break, taken

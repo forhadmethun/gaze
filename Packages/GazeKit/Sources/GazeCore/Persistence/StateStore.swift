@@ -11,11 +11,22 @@ public struct SchedulerSnapshot: Codable, Equatable, Sendable {
     public var breakElapsed: TimeInterval?
     public var pausedUntil: Date?
     public var savedAt: Date
+    /// Planned break id → `yyyy-MM-dd` day it was resolved on (taken, auto-completed, skipped or started).
+    public var plannedResolved: [String: String]?
+    /// The session in progress (Decision 6); absent in older files.
+    public var sessionWork: TimeInterval?
+    public var sessionTarget: TimeInterval?
+    /// The planned break in progress, so a quit during it still records its outcome; absent in older files.
+    public var plannedOnBreak: UUID?
     public init(stateTag: String, activeWork: TimeInterval, dueAtWork: TimeInterval, cycleCount: Int, snoozesUsed: Int,
-                breakInfo: BreakInfo?, breakElapsed: TimeInterval?, pausedUntil: Date?, savedAt: Date) {
+                breakInfo: BreakInfo?, breakElapsed: TimeInterval?, pausedUntil: Date?, savedAt: Date,
+                plannedResolved: [String: String]? = nil, sessionWork: TimeInterval? = nil, sessionTarget: TimeInterval? = nil,
+                plannedOnBreak: UUID? = nil) {
         self.stateTag = stateTag; self.activeWork = activeWork; self.dueAtWork = dueAtWork
         self.cycleCount = cycleCount; self.snoozesUsed = snoozesUsed; self.breakInfo = breakInfo
         self.breakElapsed = breakElapsed; self.pausedUntil = pausedUntil; self.savedAt = savedAt
+        self.plannedResolved = plannedResolved; self.sessionWork = sessionWork; self.sessionTarget = sessionTarget
+        self.plannedOnBreak = plannedOnBreak
     }
 
     /// Only the core fields are required, so an added or dropped field never sends the file to `.bad`.
@@ -30,6 +41,10 @@ public struct SchedulerSnapshot: Codable, Equatable, Sendable {
         breakInfo = try c.decodeIfPresent(BreakInfo.self, forKey: .breakInfo)
         breakElapsed = try c.decodeIfPresent(TimeInterval.self, forKey: .breakElapsed)
         pausedUntil = try c.decodeIfPresent(Date.self, forKey: .pausedUntil)
+        plannedResolved = try c.decodeIfPresent([String: String].self, forKey: .plannedResolved)
+        sessionWork = try c.decodeIfPresent(TimeInterval.self, forKey: .sessionWork)
+        sessionTarget = try c.decodeIfPresent(TimeInterval.self, forKey: .sessionTarget)
+        plannedOnBreak = try c.decodeIfPresent(UUID.self, forKey: .plannedOnBreak)
     }
 }
 
