@@ -50,3 +50,12 @@ If either is missing, v2 still ships the feature; note it as unverified (see `do
 | After browsing two sites for a minute, the Stats page lists both domains and no paths (after Task 10 adds the list) | Release | |
 | Denying the Automation prompt shows "Needs permission" with an Open Settings button that opens Privacy & Security, Automation | Release | |
 | Firefox is not offered in the browser list | Release | |
+
+## Task 13: Global hot keys (owner)
+
+| Check | Build | Result |
+|---|---|---|
+| Settings, Automation, Hot keys: record ⌃⌥B for Start break, press it from another app: a break starts | Release | |
+| Recording ⌥K is refused with "Add ⌘ or ⌃: macOS ignores ⌥-only shortcuts" | Release | |
+| Recording a chord already used by another action is refused with "Already used by <action>" | Release | |
+| SAFETY-CRITICAL: with user hot keys set, the emergency chord ⌃⌥⌘⎋ held 3 s still ends a break | Release | |

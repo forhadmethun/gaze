@@ -24,6 +24,9 @@ public func hotKeyRejection(_ c: KeyChord) -> HotKeyRejection? {
 }
 
 public extension KeyChord {
+    /// Only the four modifier bits: hand-edited extra bits must not register a different chord.
+    var masked: KeyChord { KeyChord(keyCode: keyCode, modifiers: modifiers & (0x100 | 0x200 | 0x800 | 0x1000)) }
+
     /// Carbon modifier bits from the recorder's NSEvent flags (kept here so it is testable without AppKit).
     static func carbonModifiers(command: Bool, shift: Bool, option: Bool, control: Bool) -> UInt32 {
         (command ? cmdKey : 0) | (shift ? shiftKey : 0) | (option ? optionKey : 0) | (control ? controlKey : 0)
@@ -38,4 +41,9 @@ public func hotKeyCommand(_ action: HotKeyAction, state: SchedulerState, snoozeO
     case .pauseResume: if case .paused = state { return .resume } else { return .pause(.indefinitely) }
     case .toggle: return state == .stopped ? .start : .stop
     }
+}
+
+/// The other action already using `chord`, so a duplicate can't reach `RegisterEventHotKey`.
+public func hotKeyConflict(_ chord: KeyChord, for action: HotKeyAction, in keys: [HotKeyAction: KeyChord]) -> HotKeyAction? {
+    keys.first { $0.key != action && $0.value.masked == chord.masked }?.key
 }

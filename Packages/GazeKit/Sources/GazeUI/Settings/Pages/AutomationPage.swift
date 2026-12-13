@@ -96,7 +96,9 @@ private struct HotKeysSection: View {
     var body: some View {
         Section("Hot keys") {
             ForEach(HotKeyAction.allCases, id: \.self) { action in
-                HotKeyRecorder(title: Self.titles[action] ?? action.rawValue, chord: Binding {
+                HotKeyRecorder(title: Self.titles[action] ?? action.rawValue,
+                               conflict: { c in hotKeyConflict(c, for: action, in: model.settings.automation.hotKeys).map { Self.titles[$0] ?? $0.rawValue } },
+                               chord: Binding {
                     model.settings.automation.hotKeys[action]
                 } set: { model.settings.automation.hotKeys[action] = $0 })
             }
@@ -112,7 +114,7 @@ private struct HotKeysSection: View {
     @Published var message: String?
     private var monitor: Any?
 
-    func start(_ commit: @escaping (KeyChord) -> Void) {
+    func start(conflict: @escaping (KeyChord) -> String?, _ commit: @escaping (KeyChord) -> Void) {
         stop()
         message = nil
         recording = true
@@ -122,7 +124,9 @@ private struct HotKeysSection: View {
             let chord = KeyChord(keyCode: UInt32(event.keyCode), modifiers: KeyChord.carbonModifiers(
                 command: f.contains(.command), shift: f.contains(.shift), option: f.contains(.option), control: f.contains(.control)))
             if chord.modifiers == 0 && chord.keyCode == 53 { stop(); return nil } // bare Esc cancels
-            if let why = hotKeyRejection(chord) { message = Self.text(why) } else { commit(chord) }
+            if let why = hotKeyRejection(chord) { message = Self.text(why) }
+            else if let other = conflict(chord) { message = "Already used by \(other)" }
+            else { commit(chord) }
             stop()
             return nil // swallowed: the keystroke must not reach the window
         }
@@ -146,6 +150,7 @@ private struct HotKeysSection: View {
 
 private struct HotKeyRecorder: View {
     let title: String
+    let conflict: (KeyChord) -> String?
     @Binding var chord: KeyChord?
     @StateObject private var state = RecorderState()
 
@@ -155,10 +160,10 @@ private struct HotKeyRecorder: View {
                 Text(title)
                 Spacer()
                 Button(state.recording ? "Press keys\u{2026}" : (chord.map(Self.label) ?? "Record")) {
-                    state.recording ? state.stop() : state.start { chord = $0 }
+                    state.recording ? state.stop() : state.start(conflict: conflict) { chord = $0 }
                 }
                 .controlSize(.large)
-                .accessibilityLabel("\(title) hot key: \(chord.map(Self.label) ?? "none")")
+                .accessibilityLabel("\(title) hot key: \(chord.map(Self.label) ?? "none")\(state.recording ? ", recording, press keys" : "")")
                 if chord != nil { Button("Clear") { chord = nil }.controlSize(.large).accessibilityLabel("Clear \(title) hot key") }
             }
             if let m = state.message { Text(m).font(.caption).foregroundStyle(.red) }
@@ -166,6 +171,7 @@ private struct HotKeyRecorder: View {
         .onDisappear { state.stop() }
     }
 
+    // shortcut: ANSI layout only, other layouts show "Key N" or the wrong glyph; upgrade with UCKeyTranslate.
     private static let keys: [UInt32: String] = [
         0: "A", 11: "B", 8: "C", 2: "D", 14: "E", 3: "F", 5: "G", 4: "H", 34: "I", 38: "J", 40: "K", 37: "L", 46: "M",
         45: "N", 31: "O", 35: "P", 12: "Q", 15: "R", 1: "S", 17: "T", 32: "U", 9: "V", 13: "W", 7: "X", 16: "Y", 6: "Z",

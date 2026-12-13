@@ -38,14 +38,28 @@ private func chord(_ k: UInt32, _ m: UInt32) -> KeyChord { KeyChord(keyCode: k, 
     #expect(KeyChord.carbonModifiers(command: true, shift: false, option: true, control: true) == cmd | opt | ctrl)
     #expect(KeyChord.carbonModifiers(command: false, shift: true, option: false, control: false) == shift)
 }
-private func d(_ c: Command?) -> String { c.map { String(describing: $0) } ?? "nil" }
 @Test func actionMapping() {
     let snz: [TimeInterval] = [120, 300]
-    #expect(d(hotKeyCommand(.startBreak, state: .working, snoozeOptions: snz)) == "startBreakNow")
-    #expect(d(hotKeyCommand(.snooze, state: .working, snoozeOptions: snz)) == "snooze(120.0)")
-    #expect(d(hotKeyCommand(.snooze, state: .working, snoozeOptions: [])) == "nil")
-    #expect(d(hotKeyCommand(.pauseResume, state: .working, snoozeOptions: snz)) == "pause(GazeCore.PauseDuration.indefinitely)")
-    #expect(d(hotKeyCommand(.pauseResume, state: .paused(until: nil), snoozeOptions: snz)) == "resume")
-    #expect(d(hotKeyCommand(.toggle, state: .stopped, snoozeOptions: snz)) == "start")
-    #expect(d(hotKeyCommand(.toggle, state: .working, snoozeOptions: snz)) == "stop")
+    guard case .startBreakNow? = hotKeyCommand(.startBreak, state: .working, snoozeOptions: snz) else { Issue.record("startBreak"); return }
+    guard case .snooze(120)? = hotKeyCommand(.snooze, state: .working, snoozeOptions: snz) else { Issue.record("snooze"); return }
+    #expect(hotKeyCommand(.snooze, state: .working, snoozeOptions: []) == nil)
+    guard case .pause(.indefinitely)? = hotKeyCommand(.pauseResume, state: .working, snoozeOptions: snz) else { Issue.record("pause"); return }
+    guard case .resume? = hotKeyCommand(.pauseResume, state: .paused(until: nil), snoozeOptions: snz) else { Issue.record("resume"); return }
+    guard case .start? = hotKeyCommand(.toggle, state: .stopped, snoozeOptions: snz) else { Issue.record("start"); return }
+    guard case .stop? = hotKeyCommand(.toggle, state: .working, snoozeOptions: snz) else { Issue.record("stop"); return }
+}
+
+@Test func duplicateChordFindsTheOtherAction() {
+    let keys: [HotKeyAction: KeyChord] = [.snooze: chord(11, ctrl | opt)]
+    #expect(hotKeyConflict(chord(11, ctrl | opt), for: .startBreak, in: keys) == .snooze)
+    #expect(hotKeyConflict(chord(11, ctrl | opt), for: .snooze, in: keys) == nil) // re-recording its own chord
+    #expect(hotKeyConflict(chord(12, ctrl | opt), for: .startBreak, in: keys) == nil)
+}
+
+@Test func extraModifierBitsAreMasked() {
+    let dirty = chord(11, ctrl | opt | 0x10000 | 0x4)
+    #expect(dirty.masked == chord(11, ctrl | opt))
+    var s = GazeSettings()
+    s.automation.hotKeys = [.snooze: dirty]
+    #expect(s.validated().automation.hotKeys == [.snooze: chord(11, ctrl | opt)])
 }

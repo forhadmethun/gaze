@@ -23,7 +23,7 @@ import os
         refs = []
         installHandler()
         for (i, action) in HotKeyAction.allCases.enumerated() {
-            guard let chord = engine.settings.automation.hotKeys[action], hotKeyRejection(chord) == nil else { continue }
+            guard let chord = engine.settings.automation.hotKeys[action]?.masked, hotKeyRejection(chord) == nil else { continue }
             var ref: EventHotKeyRef?
             let status = RegisterEventHotKey(chord.keyCode, chord.modifiers, EventHotKeyID(signature: Self.signature, id: UInt32(i + 1)),
                                              GetApplicationEventTarget(), 0, &ref)
