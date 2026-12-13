@@ -1,0 +1,233 @@
+import Foundation
+import Testing
+@testable import GazeCore
+
+/// Every day 10:30, 600 s. The Harness starts Monday 2026-12-14 10:00:00 Berlin.
+private let lunch = PlannedBreak(name: "Lunch", symbol: "fork.knife", start: DateComponents(hour: 10, minute: 30),
+                                 duration: 600, days: Set(1...7))
+
+private func settings(_ edit: (inout GazeSettings) -> Void = { _ in }) -> GazeSettings {
+    var s = GazeSettings.preset(.balanced); s.plannedBreaks = [lunch]; edit(&s); return s
+}
+
+/// Office hours Monday 08:00–10:15, so the planned break falls outside them.
+private func outsideHours(_ s: inout GazeSettings) {
+    s.officeHours = OfficeHours(enabled: true, days: [2], start: .init(hour: 8, minute: 0), end: .init(hour: 10, minute: 15))
+}
+
+private func starts(_ effects: [Effect], _ kind: BreakKind? = nil) -> [BreakInfo] {
+    effects.compactMap { if case .startBreak(let i) = $0, kind == nil || i.kind == kind { i } else { nil } }
+}
+
+private func prompts(_ effects: [Effect]) -> [PlannedPrompt] {
+    effects.compactMap { if case .showPlannedPrompt(let p) = $0 { p } else { nil } }
+}
+
+private func plannedRecords(_ effects: [Effect]) -> [PlannedOutcome] {
+    effects.compactMap { if case .record(.planned(lunch.id, let o)) = $0 { o } else { nil } }
+}
+
+private func prompt(_ remaining: TimeInterval) -> Effect {
+    .showPlannedPrompt(PlannedPrompt(id: lunch.id, name: "Lunch", symbol: "fork.knife", remaining: remaining))
+}
+
+private func event(_ kind: AwayEvent.Kind, _ h: Harness) -> Activity { Activity(events: [.init(kind: kind, mono: h.mono)]) }
+
+private let zoom = Activity(hardReasons: [.meeting(app: "zoom.us")])
+
+/// Sleeps at 10:25:00 and wakes `minutes` later with one tick.
+private func sleepAndWake(at wake: Int) -> (Harness, [Effect]) {
+    var h = Harness(settings: settings()); h.advance(1499)
+    h.advance(1, event(.willSleep, h)) // 10:25:00
+    let e = h.jump(wake * 60 - 1500, idle: 0, events: [.didWake])
+    return (h, e)
+}
+
+struct SchedulerPlannedTests {
+    @Test func warnsThenStartsAtStart() throws {
+        var h = Harness(settings: settings())
+        let warn = h.advance(1740) // through 10:29:00
+        #expect(warn.contains(.showToast(.planned, secondsLeft: 60)))
+        #expect(starts(warn).isEmpty)
+        #expect(h.scheduler.warningKind == .planned)
+        #expect(h.scheduler.plannedWarning?.id == lunch.id && h.scheduler.plannedWarning?.secondsLeft == 60)
+        #expect(h.scheduler.nextPlanned?.start == date("2026-12-14 10:30:00"))
+        let e = h.advance(61) // through 10:30:01
+        let info = try #require(starts(e, .planned).first)
+        #expect(info.total == 600 && info.skip == .after(5))
+        #expect(e.contains(.showCountdown(1, .planned)))
+    }
+
+    @Test func hardcoreStillSkippable() throws {
+        var h = Harness(settings: settings { $0.difficulty = .hardcore })
+        let info = try #require(starts(h.advance(1801), .planned).first)
+        #expect(info.skip == .after(5))
+    }
+
+    @Test func takenCreditsRegularCycle() {
+        var h = Harness(settings: settings()); h.advance(1800)
+        let e = h.advance(600)
+        #expect(plannedRecords(e) == [.taken])
+        #expect(h.scheduler.secondsUntilDue == 1200)
+        #expect(h.scheduler.state == .working)
+    }
+
+    @Test func regularDueWithinTenMinutesIsSuppressed() {
+        var h = Harness(settings: settings())
+        var e = h.advance(1200) // regular due 10:20
+        #expect(h.scheduler.state == .deferred([.planned(name: "Lunch")]))
+        e += h.advance(599) // through 10:29:59
+        #expect(!e.contains { if case .showToast(.short, _) = $0 { true } else { false } })
+        #expect(starts(e).isEmpty)
+        #expect(!e.contains { if case .overtimeNudge = $0 { true } else { false } })
+        #expect(starts(h.advance(1), .planned).count == 1) // 10:30:00
+    }
+
+    @Test func skippedPlannedReschedulesRegularIn15s() {
+        var h = Harness(settings: settings()); h.advance(1806) // 10:30:06
+        let e = h.send(.skip)
+        #expect(e.contains(.showToast(.short, secondsLeft: 15)))
+        #expect(plannedRecords(e) == [.skipped])
+        #expect(h.scheduler.state == .warning(secondsLeft: 15))
+    }
+
+    @Test func reasonDefersThenGraceThenPrompt() {
+        var h = Harness(settings: settings()); h.advance(1789) // 10:29:49
+        var e = h.advance(310, zoom) // reason 10:29:50–10:35:00
+        e += h.advance(120) // through 10:36:59
+        #expect(starts(e).isEmpty && prompts(e).isEmpty)
+        #expect(h.advance(1).contains(prompt(180))) // 10:37:00
+        #expect(starts(h.advance(179), .short).isEmpty) // prompt open through 10:39:59
+    }
+
+    @Test func underQuarterLeftSkipsSilently() {
+        var h = Harness(settings: settings()); h.advance(1789)
+        var e = h.advance(490, zoom) // reason until 10:38:00
+        e += h.advance(600)
+        #expect(prompts(e).isEmpty)
+        #expect(plannedRecords(e) == [.skipped])
+        #expect(starts(e, .planned).isEmpty)
+    }
+
+    @Test func awayWholeWindowAutoCompletes() {
+        var h = Harness(settings: settings()); h.advance(1739)
+        var e = h.advance(1, event(.lock, h)) // 10:29:00
+        e += h.advance(719)
+        e += h.advance(1, event(.unlock, h)) // 10:41:00
+        #expect(plannedRecords(e) == [.autoCompleted])
+        #expect(starts(e, .planned).isEmpty && prompts(e).isEmpty)
+    }
+
+    @Test func sleepThroughStartPromptsOnWake() {
+        let (_, e) = sleepAndWake(at: 34)
+        #expect(e.contains(prompt(360)))
+        #expect(starts(e).isEmpty)
+    }
+
+    @Test func sleepDuringHeadsUpNeverStartsWithoutWarning() {
+        var h = Harness(settings: settings()); h.advance(1769)
+        h.advance(1, event(.willSleep, h)) // 10:29:30, heads-up showing
+        let e = h.jump(270, idle: 0, events: [.didWake]) // 10:34:00
+        #expect(starts(e).isEmpty)
+        #expect(e.contains(prompt(360)))
+    }
+
+    @Test func promptStartRunsRemaining() throws {
+        var (h, _) = sleepAndWake(at: 34)
+        let e = h.send(.plannedStart(lunch.id))
+        #expect(e.contains(.hidePlannedPrompt))
+        let info = try #require(starts(e, .planned).first)
+        #expect(info.total == 360)
+    }
+
+    @Test func promptSnoozeRepromptsAfterFiveMinutes() {
+        var (h, e) = sleepAndWake(at: 31)
+        #expect(e.contains(prompt(540)))
+        #expect(h.send(.plannedSnooze(lunch.id)).contains(.hidePlannedPrompt))
+        #expect(prompts(h.advance(299)).isEmpty) // through 10:35:59
+        #expect(h.advance(1).contains(prompt(240))) // 10:36:00
+    }
+
+    @Test func snoozePastQuarterLineSkipsSilently() {
+        var (h, e) = sleepAndWake(at: 34)
+        #expect(e.contains(prompt(360)))
+        h.send(.plannedSnooze(lunch.id))
+        let after = h.advance(300) // through 10:39:00
+        #expect(prompts(after).isEmpty)
+        #expect(plannedRecords(after) == [.skipped])
+    }
+
+    @Test func skipTodayResolvesForTheDay() {
+        var h = Harness(settings: settings()); h.advance(1770) // 10:29:30
+        let e = h.send(.plannedSkipToday(lunch.id))
+        #expect(plannedRecords(e) == [.skipped])
+        #expect(e.contains(.hideToast))
+        let rest = h.advance(930) // through 10:45:00
+        #expect(prompts(rest).isEmpty && starts(rest, .planned).isEmpty)
+        h.setWall(date("2026-12-15 10:28:00"))
+        #expect(h.advance(60).contains(.showToast(.planned, secondsLeft: 60))) // Tuesday 10:29:00
+    }
+
+    @Test func notRunWhilePausedOrStopped() {
+        for command in [Command.pause(.indefinitely), .stop] {
+            var h = Harness(settings: settings())
+            h.send(command)
+            let e = h.advance(2460) // through 10:41:00
+            #expect(starts(e).isEmpty && prompts(e).isEmpty)
+            #expect(!e.contains { if case .showToast = $0 { true } else { false } })
+        }
+    }
+
+    @Test func runsOutsideOfficeHours() {
+        var h = Harness(settings: settings(outsideHours))
+        h.advance(1200)
+        #expect(h.scheduler.state == .outsideOfficeHours)
+        #expect(h.advance(540).contains(.showToast(.planned, secondsLeft: 60))) // 10:29:00
+        #expect(starts(h.advance(60), .planned).count == 1) // 10:30:00
+        #expect(plannedRecords(h.advance(600)) == [.taken])
+        #expect(h.scheduler.state == .outsideOfficeHours) // back where it was, not to work
+    }
+
+    @Test func lockOutsideOfficeHoursAutoCompletes() {
+        var h = Harness(settings: settings(outsideHours)); h.advance(1739)
+        var e = h.advance(1, event(.lock, h)) // 10:29:00
+        e += h.advance(719)
+        e += h.advance(1, event(.unlock, h)) // 10:41:00
+        #expect(plannedRecords(e) == [.autoCompleted])
+        #expect(starts(e).isEmpty)
+    }
+
+    @Test func resolvedSurvivesRestore() throws {
+        var h = Harness(settings: settings()); h.advance(1770) // 10:29:30
+        h.send(.plannedSkipToday(lunch.id))
+        let data = try JSONEncoder().encode(h.scheduler.snapshot(wall: h.clock.wall))
+        let snap = try JSONDecoder().decode(SchedulerSnapshot.self, from: data)
+        var h2 = Harness(settings: settings(), wall: date("2026-12-14 10:31:00"))
+        h2.scheduler = Scheduler(settings: settings(), calendar: berlin, now: h2.input, launch: .restore(snap),
+                                 plannedResolved: snap.plannedResolved ?? [:])
+        let e = h2.advance(540) // through 10:40:00
+        // The regular break may run (skip today sends it to a 15 s warning); the planned one never starts again.
+        #expect(starts(e, .planned).isEmpty && prompts(e).isEmpty)
+    }
+
+    @Test func abandonedPlannedBreakIsResolvedForTheDay() {
+        var h = Harness(settings: settings()); h.advance(1860) // planned break since 10:30:00
+        let stored = StoredState(snapshot: h.scheduler.snapshot(wall: h.clock.wall), cleanExit: true, uncleanExits: [])
+        let (decision, _) = decideLaunch(stored: stored, now: date("2026-12-14 10:32:00"), shortBreak: 20)
+        #expect(decision == .abandonBreak(.skipped))
+        var h2 = Harness(settings: settings(), wall: date("2026-12-14 10:32:00"))
+        h2.scheduler = Scheduler(settings: settings(), calendar: berlin, now: h2.input, launch: decision,
+                                 plannedResolved: stored.snapshot.plannedResolved ?? [:])
+        let e = h2.advance(480)
+        #expect(starts(e, .planned).isEmpty && prompts(e).isEmpty)
+    }
+
+    @Test func emergencyEndsPlannedBreak() {
+        var h = Harness(settings: settings()); h.advance(1810)
+        let e = h.send(.emergencyExit)
+        #expect(e.contains(.endBreak(.emergency)))
+        #expect(plannedRecords(e) == [.skipped])
+        let rest = h.advance(300)
+        #expect(starts(rest, .planned).isEmpty && prompts(rest).isEmpty)
+    }
+}

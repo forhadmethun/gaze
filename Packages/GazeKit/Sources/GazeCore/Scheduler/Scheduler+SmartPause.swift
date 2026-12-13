@@ -2,8 +2,10 @@ import Foundation
 
 extension Scheduler {
     /// Pause reasons that defer right now. Soft reasons stop counting once the soft cap is used up (rule 4).
+    /// A planned break waiting (`plannedReason`) is a hard reason too.
     var activeReasons: Set<PauseReason> {
-        softExhausted ? hardReasons : hardReasons.union(softReasons)
+        let hard = plannedReason.map { hardReasons.union([$0]) } ?? hardReasons
+        return softExhausted ? hard : hard.union(softReasons)
     }
 
     /// Stores this tick's reasons. Returns true when a call reason (mic, camera, presenting) just started.
@@ -30,7 +32,7 @@ extension Scheduler {
         let present = awayStart == nil // away time is a natural break, not deferral
         if present, cooldownElapsed == nil { deferredSeconds += delta } // a reason was active up to the last tick
         var expired = false
-        if present, let cap = settings.maxSoftDeferral, !softExhausted, hardReasons.isEmpty, !softReasons.isEmpty {
+        if present, let cap = settings.maxSoftDeferral, !softExhausted, hardReasons.isEmpty, plannedReason == nil, !softReasons.isEmpty {
             softClock += delta
             if softClock >= cap { softExhausted = true; expired = true }
         }
@@ -51,7 +53,7 @@ extension Scheduler {
 
     /// §8.1.3: once per 10 min of work past the original due, never while a hard reason is active.
     mutating func overtimeNudge() -> [Effect] {
-        guard hardReasons.isEmpty, let from = overtimeFrom else { return [] }
+        guard hardReasons.isEmpty, plannedReason == nil, let from = overtimeFrom else { return [] }
         let mark = Int((activeWork - from) / 600) * 10
         guard mark >= 10, mark > lastNudge else { return [] }
         lastNudge = mark

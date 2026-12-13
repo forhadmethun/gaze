@@ -11,11 +11,15 @@ public struct SchedulerSnapshot: Codable, Equatable, Sendable {
     public var breakElapsed: TimeInterval?
     public var pausedUntil: Date?
     public var savedAt: Date
+    /// Planned break id → `yyyy-MM-dd` day it was resolved on (taken, auto-completed, skipped or started).
+    public var plannedResolved: [String: String]?
     public init(stateTag: String, activeWork: TimeInterval, dueAtWork: TimeInterval, cycleCount: Int, snoozesUsed: Int,
-                breakInfo: BreakInfo?, breakElapsed: TimeInterval?, pausedUntil: Date?, savedAt: Date) {
+                breakInfo: BreakInfo?, breakElapsed: TimeInterval?, pausedUntil: Date?, savedAt: Date,
+                plannedResolved: [String: String]? = nil) {
         self.stateTag = stateTag; self.activeWork = activeWork; self.dueAtWork = dueAtWork
         self.cycleCount = cycleCount; self.snoozesUsed = snoozesUsed; self.breakInfo = breakInfo
         self.breakElapsed = breakElapsed; self.pausedUntil = pausedUntil; self.savedAt = savedAt
+        self.plannedResolved = plannedResolved
     }
 
     /// Only the core fields are required, so an added or dropped field never sends the file to `.bad`.
@@ -30,6 +34,7 @@ public struct SchedulerSnapshot: Codable, Equatable, Sendable {
         breakInfo = try c.decodeIfPresent(BreakInfo.self, forKey: .breakInfo)
         breakElapsed = try c.decodeIfPresent(TimeInterval.self, forKey: .breakElapsed)
         pausedUntil = try c.decodeIfPresent(Date.self, forKey: .pausedUntil)
+        plannedResolved = try c.decodeIfPresent([String: String].self, forKey: .plannedResolved)
     }
 }
 

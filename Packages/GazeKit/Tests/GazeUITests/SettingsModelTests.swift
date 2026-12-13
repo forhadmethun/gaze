@@ -11,9 +11,10 @@ import Testing
     }
 
     /// Polls instead of a fixed sleep, so a slow CI machine doesn't fail the test.
+    /// Counts polls, not wall time: render tests can hold the main actor for over 2 s, and a wall deadline
+    /// then expires before the debounced commit (also on the main actor) gets its turn.
     private func waitUntil(_ done: () -> Bool) async throws {
-        let end = ContinuousClock.now + .seconds(2)
-        while !done(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<400 where !done() { try await Task.sleep(for: .milliseconds(5)) }
     }
 
     @Test func editsAreDebouncedIntoOneValidatedNormalizedCommit() async throws {

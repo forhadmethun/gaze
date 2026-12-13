@@ -46,12 +46,16 @@ extension Scheduler {
         }
         return SchedulerSnapshot(stateTag: state.phase, activeWork: activeWork, dueAtWork: dueAtWork, cycleCount: cycleCount,
                                  snoozesUsed: snoozesUsed, breakInfo: info, breakElapsed: info?.elapsed,
-                                 pausedUntil: paused, savedAt: wall)
+                                 pausedUntil: paused, savedAt: wall, plannedResolved: plannedResolved)
     }
 
     /// Starts from a launch decision. Emits nothing; the first tick shows whatever the restored state needs.
-    public init(settings: GazeSettings, calendar: Calendar, now: TickInput, launch: LaunchDecision) {
+    /// `plannedResolved` comes from the stored snapshot separately: `.abandonBreak` carries none, and a started
+    /// planned break is already in it, so an abandoned one stays resolved for its day.
+    public init(settings: GazeSettings, calendar: Calendar, now: TickInput, launch: LaunchDecision,
+                plannedResolved: [String: String] = [:]) {
         self.init(settings: settings, calendar: calendar, now: now)
+        self.plannedResolved = plannedResolved
         switch launch {
         case .fresh, .abandonBreak: break
         case .safeMode: state = .safeMode

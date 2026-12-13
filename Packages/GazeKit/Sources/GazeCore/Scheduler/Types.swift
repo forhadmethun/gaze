@@ -93,6 +93,20 @@ public enum StatsEvent: Equatable, Sendable {
     case breakEnded(BreakKind, BreakOutcome, TimeInterval)
     case naturalBreak(BreakKind, TimeInterval)
     case deferred(TimeInterval)
+    case planned(UUID, PlannedOutcome)
+}
+
+public enum PlannedOutcome: Codable, Sendable { case taken, autoCompleted, skipped }
+
+/// The late pick-up card: Start now / Snooze 5 / Skip today. `remaining` is what Start now would run.
+public struct PlannedPrompt: Equatable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var symbol: String
+    public var remaining: TimeInterval
+    public init(id: UUID, name: String, symbol: String, remaining: TimeInterval) {
+        self.id = id; self.name = name; self.symbol = symbol; self.remaining = remaining
+    }
 }
 
 public enum Effect: Equatable, Sendable {
@@ -100,6 +114,7 @@ public enum Effect: Equatable, Sendable {
     case showCountdown(Int, BreakKind), showHoldOff, hideCountdown
     case startBreak(BreakInfo), updateBreak(BreakInfo), endBreak(BreakOutcome)
     case overtimeNudge(minutes: Int)
+    case showPlannedPrompt(PlannedPrompt), hidePlannedPrompt
     case playSound(SoundEvent)
     case record(StatsEvent)
     case persist
@@ -108,6 +123,7 @@ public enum Effect: Equatable, Sendable {
 public enum Command: Sendable {
     case startBreakNow, startNextBreak(BreakSource), customBreak(TimeInterval, BreakSource), snooze(TimeInterval), skip, endEarly, emergencyExit
     case pause(PauseDuration), resume, start, stop, undoLastAway, enterSafeMode
+    case plannedStart(UUID), plannedSnooze(UUID), plannedSkipToday(UUID)
 }
 
 public enum PauseDuration: Sendable { case minutes(Int), untilTomorrow, indefinitely }

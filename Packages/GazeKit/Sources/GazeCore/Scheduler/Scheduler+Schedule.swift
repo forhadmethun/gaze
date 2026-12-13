@@ -61,7 +61,7 @@ extension Scheduler {
         case .outsideOfficeHours where inside:
             resetWork()
             cycleCount = 0
-            awayStart = nil; awayConditions = []; preCredit = nil // away tracking was off meanwhile
+            preCredit = nil // away is tracked outside hours too, so a lock still in force carries over
             state = .working
         case .working, .warning, .countdown, .deferred, .holdingOff:
             guard !inside else { return [] }

@@ -40,6 +40,7 @@ extension Scheduler {
             // A gap with no sleep event: the user was away at most for their idle time.
             guard delta > Self.maxTickGap else { return (delta, []) }
             let away = watching ? 0 : min(delta, a.idleSeconds)
+            if away > 0 { notePlannedAway(from: input.mono - away, to: input.mono, input) }
             if away >= settings.shortBreak { return (0, endAway(away)) }
             return (delta - away, [])
         }
@@ -47,8 +48,10 @@ extension Scheduler {
             return (min(max(start - prev, 0), delta), []) // work before a mid-tick lock still counts
         }
         awayStart = nil
+        let end = returnAt ?? input.mono
+        notePlannedAway(from: start, to: end, input)
         // shortcut: work between the return and this tick (under 1 s) is dropped.
-        return (0, endAway(max(0, (returnAt ?? input.mono) - start)))
+        return (0, endAway(max(0, end - start)))
     }
 
     /// Starts (or backdates) the away at `t`, removing work already counted after it.
