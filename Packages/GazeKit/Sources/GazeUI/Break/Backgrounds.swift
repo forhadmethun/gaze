@@ -79,12 +79,33 @@ public struct BackgroundView: View {
         switch choice {
         case .gradient(let p): gradient(p)
         case .animated(let p): mesh(p)
+        case .texture(let k), .split(let k): texture(k) // the split animation is drawn by the break view
         case .wallpaper, .image, .folder:
             if let image {
                 Color.clear.overlay { Image(decorative: image, scale: 1).resizable().scaledToFill() }
                     .clipped().blur(radius: blur, opaque: true)
             } else {
                 gradient(.slate)
+            }
+        }
+    }
+
+    /// The seamless tile, repeated. Blur is skipped: it would only smear the material. Sheen and shading are one
+    /// gradient per screen, not part of the tile, so they never repeat.
+    private func texture(_ k: TextureKind) -> some View {
+        let scale = screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        return GeometryReader { geo in
+            let r = max(geo.size.width, geo.size.height)
+            ZStack {
+                Image(decorative: TextureRenderer.tile(k, scale: scale), scale: scale).resizable(resizingMode: .tile)
+                switch k {
+                case .leather:
+                    RadialGradient(colors: [.clear, .black.opacity(0.4)], center: .center, startRadius: r * 0.15, endRadius: r * 0.75)
+                case .brushedMetal:
+                    RadialGradient(colors: [.white.opacity(0.3), .clear], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: r * 0.7)
+                    RadialGradient(colors: [.clear, .black.opacity(0.22)], center: .center, startRadius: r * 0.3, endRadius: r * 0.8)
+                default: EmptyView()
+                }
             }
         }
     }

@@ -65,6 +65,7 @@ import Testing
 
     nonisolated static let allChoices: [BackgroundChoice] =
         GradientPreset.allCases.map { .gradient($0) } + AnimatedPreset.allCases.map { .animated($0) } + [.wallpaper]
+        + TextureKind.gallery.map { .texture($0) } + [.split(.linen)]
 
     @Test(arguments: allChoices)
     func rendersEveryBackground(choice: BackgroundChoice) {

@@ -10,6 +10,7 @@ public enum AnimatedPreset: String, Codable, CaseIterable, Sendable { case auror
 
 public enum BackgroundChoice: Codable, Equatable, Sendable {
     case gradient(GradientPreset), animated(AnimatedPreset), wallpaper, image(URL), folder(URL)
+    case texture(TextureKind), split(TextureKind) // split reveals the texture; the split animation is drawn by the break view
 }
 
 public struct AppearanceSettings: Codable, Equatable, Sendable {

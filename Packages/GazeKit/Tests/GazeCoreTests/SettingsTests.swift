@@ -320,3 +320,15 @@ private func decodeSettings(_ json: String) throws -> GazeSettings {
     let r = try JSONDecoder().decode(ReminderSettings.self, from: Data(#"{"ripple":"x","resetAfterBreak":false}"#.utf8))
     #expect(r.ripple == true && r.resetAfterBreak == false)
 }
+
+@Test func unknownBackgroundFallsBack() throws {
+    let a = try JSONDecoder().decode(GazeSettings.self, from: Data(#"{"appearance":{"background":{"texture":{"_0":"velvet"}},"dim":0.4}}"#.utf8))
+    #expect(a.appearance.background == .animated(.aurora) && a.appearance.dim == 0.4)
+}
+
+@Test func textureAndSplitRoundTrip() throws {
+    for b in [BackgroundChoice.texture(.leather(.oxblood)), .split(.cuttingMat), .texture(.brushedMetal)] {
+        var a = AppearanceSettings(); a.background = b
+        #expect(try JSONDecoder().decode(AppearanceSettings.self, from: JSONEncoder().encode(a)).background == b)
+    }
+}

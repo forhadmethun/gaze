@@ -1,0 +1,38 @@
+import CoreGraphics
+import Foundation
+import GazeCore
+@testable import GazeUI
+import Testing
+
+struct TextureRendererTests {
+    nonisolated static func bytes(_ i: CGImage) -> Data { i.dataProvider?.data as Data? ?? Data() }
+
+    @Test func textureTileIsDeterministicAndSized() {
+        let a = TextureRenderer.tile(.linen, scale: 2), b = TextureRenderer.tile(.linen, scale: 2)
+        #expect(Self.bytes(a) == Self.bytes(b))
+        #expect(a.width == 1024 && a.height == 1024)
+    }
+
+    @Test func textureKindsDiffer() {
+        let kinds = TextureKind.gallery + [.leather(.navy)]
+        let hashes = kinds.map { Self.bytes(TextureRenderer.render($0, scale: 1)).hashValue }
+        #expect(Set(hashes).count == kinds.count)
+    }
+
+    @Test func textureRenderIsFastEnough() {
+        let t = Date()
+        _ = TextureRenderer.render(.brushedMetal, scale: 2)
+        #expect(Date().timeIntervalSince(t) < 1.0)
+    }
+
+    @Test func tilesWrapSeamlessly() {
+        // Neighbouring pixels across the wrap edge differ about as much as inside the tile (no hard seam).
+        for k in TextureKind.gallery {
+            let i = TextureRenderer.render(k, scale: 1), d = Self.bytes(i), w = i.width, h = i.height, bpr = i.bytesPerRow
+            func lum(_ x: Int, _ y: Int) -> Double { Double(d[y * bpr + x * 4]) + Double(d[y * bpr + x * 4 + 1]) + Double(d[y * bpr + x * 4 + 2]) }
+            var edge = 0.0, inner = 0.0
+            for y in 0..<h { edge += abs(lum(0, y) - lum(w - 1, y)); inner += abs(lum(w / 2, y) - lum(w / 2 - 1, y)) }
+            #expect(edge <= inner * 2 + Double(h) * 6, "\(k) seam")
+        }
+    }
+}

@@ -20,6 +20,17 @@ struct AppearancePage: View {
                     tile("Image", imageChoice) { fileTile(imageChoice) }
                     tile("Folder", folderChoice) { fileTile(folderChoice) }
                 }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: Tokens.space[2])], spacing: Tokens.space[2]) {
+                    ForEach(TextureKind.gallery, id: \.self) { k in
+                        let choice = BackgroundChoice.texture(k.isLeather ? .leather(leatherColor) : k)
+                        tile(k.title, choice) { BackgroundView(choice, screen: NSScreen.main, thumbnail: true) }
+                    }
+                    tile("Split the screen", .split(currentTexture)) {
+                        BackgroundView(.split(currentTexture), screen: NSScreen.main, thumbnail: true)
+                    }
+                }
+                if case .texture(.leather(let c)) = model.settings.appearance.background { leatherPicker(c) }
+                if case .split = model.settings.appearance.background { texturePicker }
                 HStack {
                     Button("Choose image…") { if let u = model.actions.chooseImage() { model.settings.appearance.background = .image(u) } }
                     Button("Choose folder…") { if let u = model.actions.chooseFolder() { model.settings.appearance.background = .folder(u) } }
@@ -81,6 +92,28 @@ struct AppearancePage: View {
                 set: { on in if on { model.settings.content[keyPath: key].remove(i) } else { model.settings.content[keyPath: key].insert(i) } })
     }
 
+    /// The texture behind the current choice, so picking "Split the screen" keeps it; linen if none.
+    private var currentTexture: TextureKind {
+        switch model.settings.appearance.background {
+        case .texture(let k), .split(let k): k
+        default: .linen
+        }
+    }
+    private var leatherColor: LeatherColor { if case .leather(let c) = currentTexture { c } else { .tan } }
+
+    private func leatherPicker(_ c: LeatherColor) -> some View {
+        Picker("Leather colour", selection: Binding(get: { c }, set: { model.settings.appearance.background = .texture(.leather($0)) })) {
+            ForEach(LeatherColor.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+        }
+    }
+
+    /// The Screen Recording row arrives with the split break (Task 3).
+    private var texturePicker: some View {
+        Picker("Texture", selection: Binding(get: { currentTexture }, set: { model.settings.appearance.background = .split($0) })) {
+            ForEach(TextureKind.gallery.map { $0.isLeather ? .leather(leatherColor) : $0 }, id: \.self) { Text($0.title).tag($0) }
+        }
+    }
+
     private var imageChoice: BackgroundChoice? { if case .image = model.settings.appearance.background { model.settings.appearance.background } else { nil } }
     private var folderChoice: BackgroundChoice? { if case .folder = model.settings.appearance.background { model.settings.appearance.background } else { nil } }
     private var chosenPath: String? {
@@ -112,4 +145,8 @@ struct AppearancePage: View {
         .accessibilityLabel(name)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
+
+private extension TextureKind {
+    var isLeather: Bool { if case .leather = self { true } else { false } }
 }
