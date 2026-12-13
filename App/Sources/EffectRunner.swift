@@ -37,6 +37,8 @@ import os
     }
 
     func run(_ effects: [Effect]) {
+        toast.pin = engine?.settings.toastScreen ?? .active
+        reminders.pin = toast.pin
         for effect in effects where effect != .persist { // Engine saves on .persist
             switch effect {
             case .startBreak(let info): breakToken += 1; plannedPrompt = nil; reminders.setBreakShowing(true); panels.show(info, model: model(info), skipCapture: effects.contains(.lockScreen)) // no prompt over a break

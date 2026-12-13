@@ -1,4 +1,5 @@
 import AppKit
+import GazeCore
 import GazeUI
 @preconcurrency import ScreenCaptureKit
 import Synchronization
@@ -31,6 +32,19 @@ final class SCKCapturer: ScreenCapturing {
 }
 
 extension NSScreen {
+    /// The display's UUID string, the stable id a pinned toast screen is saved under.
+    var uuidString: String? {
+        guard let id = displayID, let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String
+    }
+
+    /// Where toasts and reminders go: the pinned screen if connected, else the one under the pointer.
+    @MainActor static func toastScreen(_ pin: ScreenPin) -> NSScreen? {
+        let refs = screens.compactMap { s in s.uuidString.map { ScreenRef(id: $0, frame: s.frame) } }
+        let id = pin.resolve(refs, mouse: NSEvent.mouseLocation)?.id
+        return screens.first { $0.uuidString == id } ?? main
+    }
+
     var displayID: CGDirectDisplayID? {
         (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { CGDirectDisplayID($0.uint32Value) }
     }

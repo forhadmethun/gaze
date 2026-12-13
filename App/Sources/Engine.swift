@@ -239,6 +239,7 @@ import os
     private func showReminder(_ appearance: ReminderAppearance, settings: ReminderSettings, respectMute: Bool) {
         Self.reminderLog.info("reminder ids \(appearance.ids.map(\.uuidString).joined(separator: ","), privacy: .public)")
         // The sound plays only when the card shows, and the mute rule is read then.
+        runner.reminders.pin = self.settings.toastScreen
         runner.reminders.show(appearance, settings: settings) { [weak self] in
             guard let self, let sound = appearance.sound, !(respectMute && soundsMuted) else { return }
             sounds.preview(sound, volume: self.settings.sounds.volume)

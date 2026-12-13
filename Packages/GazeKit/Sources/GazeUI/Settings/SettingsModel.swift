@@ -43,6 +43,8 @@ public struct SettingsActions {
     /// An image file or a folder of images the user picked, or nil if cancelled.
     public var chooseImage: () -> URL? = { nil }
     public var chooseFolder: () -> URL? = { nil }
+    /// Connected screens as (display UUID, name), for the toast screen picker.
+    public var screens: () -> [(id: String, name: String)] = { [] }
     /// Connected cameras as (UID, name).
     public var cameras: () -> [(uid: String, name: String)] = { [] }
     /// A sound file the user picked, or nil if cancelled.

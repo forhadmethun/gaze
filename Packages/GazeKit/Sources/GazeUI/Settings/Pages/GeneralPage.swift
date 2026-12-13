@@ -62,9 +62,33 @@ struct GeneralPage: View {
             }
             Section("Displays") {
                 Toggle("Show breaks on all displays", isOn: $model.settings.showOnAllDisplays)
+                screenPicker
             }
         }
         .formStyle(.grouped)
+    }
+
+    private var screenPicker: some View {
+        let connected = connectedScreens
+        return Picker("Show toasts and reminders on", selection: $model.settings.toastScreen) {
+            Text("Screen with the pointer").tag(ScreenPin.active)
+            ForEach(screenChoices(connected), id: \.self) { pin in
+                if case .pinned(let id, let name) = pin {
+                    Text(connected.contains { $0.id == id } ? name : "\(name) (not connected)").tag(pin)
+                }
+            }
+        }
+    }
+
+    private var connectedScreens: [(id: String, name: String)] { model.actions.screens() }
+
+    /// Every connected screen, plus the saved pin when its screen is unplugged.
+    private func screenChoices(_ connected: [(id: String, name: String)]) -> [ScreenPin] {
+        var pins = connected.map { ScreenPin.pinned(id: $0.id, name: $0.name) }
+        if case .pinned(let id, _) = model.settings.toastScreen, !pins.contains(where: { if case .pinned(id, _) = $0 { true } else { false } }) {
+            pins.append(model.settings.toastScreen)
+        }
+        return pins
     }
 
     @ViewBuilder private var launchAtLogin: some View {

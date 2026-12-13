@@ -24,3 +24,9 @@ public enum LockOnBreak: String, Codable, CaseIterable, Sendable { case off, lon
 
 /// Where the lock-screen countdown pill sits (spike, `LOCKSCREEN_WIDGET` builds only).
 public enum LockScreenWidgetPlacement: String, Codable, CaseIterable, Sendable { case underClock, abovePicture }
+
+/// Which screen toasts and reminders appear on. `id` is the display's `CGDisplayCreateUUIDFromDisplayID` string.
+public enum ScreenPin: Codable, Hashable, Sendable {
+    case active
+    case pinned(id: String, name: String)
+}

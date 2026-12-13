@@ -234,6 +234,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
     public var lockOnBreak: LockOnBreak = .off
     public var lockScreenWidget = false
     public var lockScreenWidgetPlacement: LockScreenWidgetPlacement = .underClock
+    public var toastScreen: ScreenPin = .active
 
     public init() {}
 
@@ -292,7 +293,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         case maxSoftDeferral, holdOffCap, officeHours, tomorrowFallbackHour, smartPause
         case menuBarStyle, menuBarMode, hideMenuBarIcon, appearance, content, sounds
         case showOnAllDisplays, launchAtLogin, onboardingDone
-        case reminders, plannedBreaks, stats, automation, lockOnBreak, lockScreenWidget, lockScreenWidgetPlacement
+        case reminders, plannedBreaks, stats, automation, lockOnBreak, lockScreenWidget, lockScreenWidgetPlacement, toastScreen
     }
 
     /// Synthesized encoding drops nil keys, so a "Never" `maxSoftDeferral` would reload as the default. Write it as null.
@@ -315,7 +316,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         try c.encode(onboardingDone, forKey: .onboardingDone)
         try c.encode(reminders, forKey: .reminders); try c.encode(plannedBreaks, forKey: .plannedBreaks)
         try c.encode(stats, forKey: .stats); try c.encode(automation, forKey: .automation)
-        try c.encode(lockOnBreak, forKey: .lockOnBreak)
+        try c.encode(lockOnBreak, forKey: .lockOnBreak); try c.encode(toastScreen, forKey: .toastScreen)
         try c.encode(lockScreenWidget, forKey: .lockScreenWidget); try c.encode(lockScreenWidgetPlacement, forKey: .lockScreenWidgetPlacement)
     }
 
@@ -357,6 +358,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         stats = try c.decodeIfPresent(StatsSettings.self, forKey: .stats) ?? d.stats
         automation = try c.decodeIfPresent(AutomationSettings.self, forKey: .automation) ?? d.automation
         lockOnBreak = (try? c.decodeIfPresent(LockOnBreak.self, forKey: .lockOnBreak)) ?? d.lockOnBreak
+        toastScreen = (try? c.decodeIfPresent(ScreenPin.self, forKey: .toastScreen)) ?? d.toastScreen
         lockScreenWidget = (try? c.decodeIfPresent(Bool.self, forKey: .lockScreenWidget)) ?? d.lockScreenWidget
         lockScreenWidgetPlacement = (try? c.decodeIfPresent(LockScreenWidgetPlacement.self, forKey: .lockScreenWidgetPlacement)) ?? d.lockScreenWidgetPlacement
     }

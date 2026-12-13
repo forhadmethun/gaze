@@ -88,6 +88,7 @@ import UniformTypeIdentifiers
         a.screenRecordingAsked = { UserDefaults.standard.bool(forKey: "screenRecordingAsked") }
         a.markScreenRecordingAsked = { UserDefaults.standard.set(true, forKey: "screenRecordingAsked") }
         a.openScreenRecordingSettings = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) }
+        a.screens = { NSScreen.screens.compactMap { s in s.uuidString.map { (id: $0, name: s.localizedName) } } }
         a.statsSnapshot = { [weak self] in self?.statsSnapshot() ?? StatsSnapshot() }
         a.deleteAllStats = { [weak self] in self?.engine?.recorder.deleteAll() }
         a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
