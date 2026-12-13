@@ -46,6 +46,8 @@ import Testing
 
     @Test func linesRotate() {
         #expect(ToastView.line(from: [], index: 3) == ToastView.defaultLine)
+        #expect(ToastView.line(from: ["", "  "], index: 0) == ToastView.defaultLine)
+        #expect(ToastView.line(from: ["a", "", "b"], index: 1) == "b")
         #expect(ToastView.line(from: ["a", "b"], index: 0) == "a")
         #expect(ToastView.line(from: ["a", "b"], index: 3) == "b")
     }

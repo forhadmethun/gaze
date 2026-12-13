@@ -58,6 +58,13 @@ import UniformTypeIdentifiers
         a.chooseApps = { [weak self] in self?.chooseApps() ?? [] }
         a.chooseImage = { Self.choose(files: true) }
         a.chooseFolder = { Self.choose(files: false) }
+        a.chooseSoundFile = {
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [.aiff, .wav, .mpeg4Audio, .mp3]
+            panel.prompt = "Choose"
+            return panel.runModal() == .OK ? panel.url : nil
+        }
+        a.previewSound = { [weak self] choice, volume in self?.engine?.previewSound(choice, volume: volume) }
         a.cameras = { CameraSignal.devices() }
         a.exportSettings = { [weak self] in self?.exportSettings() }
         a.importSettings = { [weak self] in self?.importSettings() }

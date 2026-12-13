@@ -15,6 +15,11 @@ public struct SettingsActions {
     public var chooseFolder: () -> URL? = { nil }
     /// Connected cameras as (UID, name).
     public var cameras: () -> [(uid: String, name: String)] = { [] }
+    /// A sound file the user picked, or nil if cancelled.
+    public var chooseSoundFile: () -> URL? = { nil }
+    /// Plays a choice at the volume now, muted or not (the preview button).
+    public var previewSound: (SoundChoice, Double) -> Void = { _, _ in }
+    public var systemSounds: () -> [String] = { SoundPolicy.systemSoundNames() }
     public var exportSettings: () -> Void = {}
     public var importSettings: () -> Void = {}
     public var restoreDefaults: () -> Void = {}

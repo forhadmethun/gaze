@@ -3,7 +3,7 @@ import GazeCore
 import GazeUI
 import os
 
-/// Maps effects to the UI. Sounds arrive in Task 18; until then they are logged.
+/// Maps effects to the UI. Sounds are played by the Engine (it knows the mute state); here they are only logged.
 @MainActor final class EffectRunner {
     private let log = Logger(category: "effects")
     private let panels: BreakPanelController

@@ -55,11 +55,41 @@ struct GeneralPage: View {
                     ForEach(0..<24, id: \.self) { h in Text(String(format: "%02d:00", h)).tag(h) }
                 }
             }
+            Section("Sounds") {
+                soundRow("Heads-up", $model.settings.sounds.headsUp)
+                soundRow("Break starts", $model.settings.sounds.breakStart)
+                soundRow("Break ends", $model.settings.sounds.breakEnd)
+                Slider(value: $model.settings.sounds.volume, in: 0...1) { Text("Volume") }
+                Text("Sounds stay off while you're presenting or in a call.").font(.caption).foregroundStyle(.secondary)
+            }
             Section("Displays") {
                 Toggle("Show breaks on all displays", isOn: $model.settings.showOnAllDisplays)
             }
         }
         .formStyle(.grouped)
+    }
+
+    private static let customTag = "\u{0}file"
+
+    private func soundRow(_ title: String, _ choice: Binding<SoundChoice>) -> some View {
+        let tag = Binding<String>(get: {
+            switch choice.wrappedValue { case .none: ""; case .system(let n): n; case .file: Self.customTag }
+        }, set: {
+            choice.wrappedValue = $0.isEmpty ? .none : .system($0)
+        })
+        var names = model.actions.systemSounds()
+        if case .system(let n) = choice.wrappedValue, !names.contains(n) { names.append(n) } // a hand-edited name stays selectable
+        return HStack {
+            Picker(title, selection: tag) {
+                Text("None").tag("")
+                ForEach(names, id: \.self) { Text($0).tag($0) }
+                if case .file(let u) = choice.wrappedValue { Text(u.lastPathComponent).tag(Self.customTag) }
+            }
+            Button("Choose file…") { if let u = model.actions.chooseSoundFile() { choice.wrappedValue = .file(u) } }
+            Button { model.actions.previewSound(choice.wrappedValue, model.settings.sounds.volume) } label: { Image(systemName: "play.fill") }
+                .accessibilityLabel("Preview \(title) sound")
+                .disabled(choice.wrappedValue == .none)
+        }
     }
 
     /// Hour and minute components edited as a `Date` today.

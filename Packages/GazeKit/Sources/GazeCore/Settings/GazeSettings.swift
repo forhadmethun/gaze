@@ -66,10 +66,46 @@ public struct ContentSettings: Codable, Equatable, Sendable {
     }
 }
 
-// Task 18 adds fields.
+public enum SoundChoice: Codable, Equatable, Sendable { case none, system(String), file(URL) }
+
 public struct SoundSettings: Codable, Equatable, Sendable {
+    public var headsUp: SoundChoice = .system("Tink")
+    public var breakStart: SoundChoice = .system("Glass")
+    public var breakEnd: SoundChoice = .system("Hero")
+    public var volume = 0.6 // 0...1
     public static let `default` = SoundSettings()
     public init() {}
+
+    public func choice(for event: SoundEvent) -> SoundChoice {
+        switch event { case .headsUp: headsUp; case .breakStart: breakStart; case .breakEnd: breakEnd }
+    }
+
+    private enum CodingKeys: String, CodingKey { case headsUp, breakStart, breakEnd, volume }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = SoundSettings()
+        // A choice this build can't read falls back to that event's default instead of voiding all settings.
+        headsUp = (try? c.decodeIfPresent(SoundChoice.self, forKey: .headsUp)) ?? d.headsUp
+        breakStart = (try? c.decodeIfPresent(SoundChoice.self, forKey: .breakStart)) ?? d.breakStart
+        breakEnd = (try? c.decodeIfPresent(SoundChoice.self, forKey: .breakEnd)) ?? d.breakEnd
+        volume = (try? c.decodeIfPresent(Double.self, forKey: .volume)) ?? d.volume
+    }
+}
+
+public enum SoundPolicy {
+    /// Silent while a hard reason holds (spec §8.1): deferred for one, a hard reason in the live activity, or "I'm presenting".
+    public static func isMuted(state: SchedulerState, activity: Activity, presenting: Bool) -> Bool {
+        if presenting || !activity.hardReasons.isEmpty { return true }
+        if case .deferred(let reasons) = state { return reasons.contains(where: \.isHard) }
+        return false
+    }
+
+    /// Names in `/System/Library/Sounds` without extension, sorted; the defaults if the folder can't be read.
+    public static func systemSoundNames(directory: URL = URL(filePath: "/System/Library/Sounds")) -> [String] {
+        let names = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [])
+            .filter { !$0.hasPrefix(".") }.map { ($0 as NSString).deletingPathExtension }.sorted()
+        return names.isEmpty ? ["Tink", "Glass", "Hero"] : names
+    }
 }
 
 public struct OfficeHours: Codable, Equatable, Sendable {
@@ -192,15 +228,18 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.warnLead = min(max(warnLead, 15), 300, s.workInterval) // work is ≥ 60, so this stays ≥ 15
         s.appearance.dim = min(max(appearance.dim, 0), 0.8)
         s.appearance.blur = min(max(appearance.blur, 0), 60)
-        s.content.myMessages = Self.uniqueNonEmpty(content.myMessages)
-        s.content.toastLines = Self.uniqueNonEmpty(content.toastLines)
+        s.sounds.volume = min(max(sounds.volume.isFinite ? sounds.volume : SoundSettings.default.volume, 0), 1)
+        s.content.myMessages = Self.dedupedKeepingBlanks(content.myMessages)
+        s.content.toastLines = Self.dedupedKeepingBlanks(content.toastLines)
         if s.officeHours.enabled && s.officeHours.days.isEmpty { s.officeHours.days = OfficeHours.default.days }
         return s
     }
 
-    private static func uniqueNonEmpty(_ items: [String]) -> [String] {
+    /// Blank rows stay: the editor writes the validated value back, and a row the user just added must not vanish.
+    /// Whoever uses the content filters blanks (MessagePicker, ToastView.line).
+    private static func dedupedKeepingBlanks(_ items: [String]) -> [String] {
         var seen = Set<String>()
-        return items.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0).inserted }
+        return items.filter { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || seen.insert($0).inserted }
     }
 
     // A new key must also be written in `encode(to:)`; `everyFieldSurvivesEncodeDecode` catches a missed one.

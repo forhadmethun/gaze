@@ -122,3 +122,15 @@ Automated already: 80 quotes (≤ 90 chars, unique) and 30 ideas (10 for long br
 - [ ] Unchecking a quote or idea keeps it out of later breaks; the "n of 80 enabled" count follows.
 - [ ] Heads-up lines: add two lines; successive toasts rotate through them. Remove all: the default line shows.
 - [ ] A long break (preset with long breaks, Debug short timers) shows a long-break idea (walk, tea, stairs…).
+
+## Task 18: Sounds (owner)
+
+Automated already: sound settings round trip with non-default values; volume clamps to 0...1 (NaN to the default); an unreadable sound choice decodes to that event's default; the mute rule (hard reason in the activity, "I'm presenting", or deferred for a hard reason) is a tested pure function; blank message and toast rows survive validation and are filtered where used. Playback itself can't be asserted headless.
+- [ ] General → Sounds: each event's picker lists the macOS system sounds plus None; ▶︎ plays the chosen sound at the slider volume.
+- [ ] A work cycle (Debug short timers): heads-up, break start and break end each play their own sound.
+- [ ] "I'm presenting" on: no sound at any event. ▶︎ preview still plays.
+- [ ] In a call (mic or camera in use): no sound. A soft pause (video) does not mute.
+- [ ] "Choose file…" with an aiff, wav, m4a and mp3: each plays; the file name shows in the picker; the choice persists across relaunch.
+- [ ] Move or delete the chosen file: the event is silent, the app keeps running.
+- [ ] Volume slider: 0 is silent, 1 is clearly louder than 0.6.
+- [ ] Add a blank row in My messages or Heads-up lines: it stays after the 300 ms save; breaks and toasts never show an empty line.

@@ -115,9 +115,10 @@ import Testing
     s.appearance.background = .folder(URL(filePath: "/tmp/pics")); s.appearance.dim = 0.5; s.appearance.blur = 10
     s.content = ContentSettings(myMessages: ["m"], useQuotes: false, useIdeas: false, mode: .sequential, toastLines: ["t"])
     s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]; s.content.longMode = .sequential
-    // Every stored property above differs from the default (sounds has no fields yet).
-    for (x, y) in [(Mirror(reflecting: s), Mirror(reflecting: GazeSettings())), (Mirror(reflecting: s.content), Mirror(reflecting: ContentSettings()))] {
-        for (a, b) in zip(x.children, y.children) where a.label != "sounds" {
+    s.sounds.headsUp = .none; s.sounds.breakStart = .file(URL(filePath: "/tmp/a.wav")); s.sounds.breakEnd = .system("Ping"); s.sounds.volume = 0.2
+    // Every stored property above differs from the default.
+    for (x, y) in [(Mirror(reflecting: s), Mirror(reflecting: GazeSettings())), (Mirror(reflecting: s.content), Mirror(reflecting: ContentSettings())), (Mirror(reflecting: s.sounds), Mirror(reflecting: SoundSettings()))] {
+        for (a, b) in zip(x.children, y.children) {
             #expect(String(describing: a.value) != String(describing: b.value), "\(a.label ?? "?") is still the default")
         }
     }
@@ -147,4 +148,32 @@ import Testing
     #expect(s.validated().officeHours.days == OfficeHours.default.days)
     s.officeHours.enabled = false
     #expect(s.validated().officeHours.days == [])
+}
+
+@Test func soundVolumeIsClampedAndDecodeTolerant() throws {
+    var s = GazeSettings()
+    s.sounds.volume = 7; #expect(s.validated().sounds.volume == 1)
+    s.sounds.volume = -1; #expect(s.validated().sounds.volume == 0)
+    s.sounds.volume = .nan; #expect(s.validated().sounds.volume == 0.6)
+    let bad = try JSONDecoder().decode(GazeSettings.self, from: Data(#"{"sounds":{"headsUp":{"nope":1},"breakEnd":{"none":{}},"volume":"x"}}"#.utf8))
+    #expect(bad.sounds.headsUp == .system("Tink") && bad.sounds.breakEnd == .none && bad.sounds.volume == 0.6)
+}
+
+@Test func soundMutedByHardReasonsOnly() {
+    let hard = Activity(hardReasons: [.meeting(app: "Zoom")]), soft = Activity(softReasons: [.video(app: "x")])
+    #expect(!SoundPolicy.isMuted(state: .working, activity: Activity(), presenting: false))
+    #expect(SoundPolicy.isMuted(state: .working, activity: hard, presenting: false))
+    #expect(SoundPolicy.isMuted(state: .working, activity: Activity(), presenting: true))
+    #expect(!SoundPolicy.isMuted(state: .working, activity: soft, presenting: false))
+    #expect(SoundPolicy.isMuted(state: .deferred([.presenting]), activity: Activity(), presenting: false))
+    #expect(!SoundPolicy.isMuted(state: .deferred([.video(app: "x")]), activity: Activity(), presenting: false))
+}
+
+@Test func systemSoundNamesSortedWithFallback() throws {
+    let dir = FileManager.default.temporaryDirectory.appending(path: "snd-\(UUID())")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    #expect(SoundPolicy.systemSoundNames(directory: dir) == ["Tink", "Glass", "Hero"])
+    for n in ["b.aiff", "a.aiff"] { FileManager.default.createFile(atPath: dir.appending(path: n).path, contents: Data()) }
+    #expect(SoundPolicy.systemSoundNames(directory: dir) == ["a", "b"])
 }

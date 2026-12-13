@@ -140,7 +140,13 @@ import Testing
         var s = GazeSettings()
         s.content.myMessages = ["a", "", "b", "a", "  ", "b", "c"]
         s.content.toastLines = ["x", "x", "", "y"]
-        #expect(s.validated().content.myMessages == ["a", "b", "c"])
-        #expect(s.validated().content.toastLines == ["x", "y"])
+        #expect(s.validated().content.myMessages == ["a", "", "b", "  ", "c"])
+        #expect(s.validated().content.toastLines == ["x", "", "y"])
+    }
+
+    @Test func blankRowSurvivesValidated() {
+        var s = GazeSettings()
+        s.content.myMessages = ["a", ""]
+        #expect(s.validated().content.myMessages == ["a", ""])
     }
 }

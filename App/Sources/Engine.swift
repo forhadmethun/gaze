@@ -17,6 +17,9 @@ import os
     private var lastSave: TimeInterval = 0
     private var napGuard: NSObjectProtocol?
     let presenting: PresentingSignal
+    /// The latest snapshot's activity, for the sound mute rule.
+    private(set) var lastActivity = Activity()
+    private let sounds = SoundPlayer()
     /// Spec §10: the window list and IOPM assertions are polled only while this holds. Set each tick before the snapshot.
     private(set) var shouldPollExpensive = false
 
@@ -100,12 +103,19 @@ import os
 
     private func tick() {
         shouldPollExpensive = computeShouldPoll()
-        let fx = scheduler.tick(input(activity: hub.snapshot()))
+        let activity = hub.snapshot()
+        lastActivity = activity
+        let fx = scheduler.tick(input(activity: activity))
         if Self.mono() - lastSave >= 30 { save(cleanExit: false) }
         run(fx)
     }
 
+    var soundsMuted: Bool { SoundPolicy.isMuted(state: scheduler.state, activity: lastActivity, presenting: presenting.isOn) }
+
+    func previewSound(_ choice: SoundChoice, volume: Double) { sounds.preview(choice, volume: volume) }
+
     private func run(_ fx: [Effect]) {
+        for case .playSound(let e) in fx { sounds.play(e, settings: settings.sounds, muted: soundsMuted) }
         if fx.contains(.persist) { save(cleanExit: false) }
         updateNapGuard()
         runner.run(fx)
