@@ -41,3 +41,11 @@ Automated already (see task-10 report): emergency URL, watchdog abort, no break 
 - [ ] The break fades in (0.6 s), and at the end shows "Welcome back" for 2 s, then fades out (0.4 s). Emergency exit removes it at once.
 - [ ] VoiceOver announces "Break started, 10 seconds" (Short timers) when the break begins.
 - [ ] A click on a pill works on the first click, while another app is frontmost.
+
+## Task 11: idle and away signals (owner)
+
+Debug build, Short timers off, work 20 min.
+- [ ] Lock the Mac for 30 s, then unlock. Quick Look shows "Last away 0m 30s · counted as break" and the menu bar resets to 20 min. Undo restores the previous value.
+- [ ] Close the lid for 2 min, then open it and press a key. The break is credited (sleep is not counted as work).
+- [ ] Start the screensaver, then dismiss it. Away is credited the same way.
+- [ ] Fast-user-switch away and back. Away is credited.

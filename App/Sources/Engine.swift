@@ -33,11 +33,7 @@ import os
     #endif
 
     /// Monotonic seconds from a fixed reference. ContinuousClock keeps counting through sleep, which away accounting needs.
-    nonisolated static func mono() -> TimeInterval {
-        let d = ContinuousClock.now - origin
-        return TimeInterval(d.components.seconds) + TimeInterval(d.components.attoseconds) * 1e-18
-    }
-    private nonisolated static let origin = ContinuousClock.now
+    nonisolated static func mono() -> TimeInterval { MonoClock.now() }
 
     init(settings settingsStore: SettingsStore, state stateStore: StateStore, hub: SignalHub, runner: EffectRunner) {
         let settings = settingsStore.load()
