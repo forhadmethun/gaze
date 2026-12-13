@@ -10,6 +10,8 @@ import os
     let settingsStore: SettingsStore
     /// Called after every `update(settings:)`, so an open Settings window can follow changes made elsewhere.
     var onSettingsChanged: (() -> Void)?
+    /// Second listener (the settings window owns `onSettingsChanged`): hot keys re-register here.
+    var onSettingsApplied: (() -> Void)?
     private let stateStore: StateStore
     private let hub: SignalHub
     private let runner: EffectRunner
@@ -108,6 +110,7 @@ import os
         recorder.settings = new.stats
         applySettings()
         onSettingsChanged?()
+        onSettingsApplied?()
     }
 
     private func applySettings() {

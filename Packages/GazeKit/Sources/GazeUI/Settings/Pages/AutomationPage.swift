@@ -1,3 +1,4 @@
+import AppKit
 import GazeCore
 import SwiftUI
 
@@ -7,6 +8,7 @@ struct AutomationPage: View {
     var body: some View {
         Form {
             HooksSection(model: model)
+            HotKeysSection(model: model)
         }
         .formStyle(.grouped)
     }
@@ -81,5 +83,101 @@ private struct HookRow: View {
             Button("Test", action: test).controlSize(.large).accessibilityLabel("Test hook: \(summary)")
             Button("Delete", role: .destructive, action: delete).controlSize(.large).accessibilityLabel("Delete hook: \(summary)")
         }
+    }
+}
+
+private struct HotKeysSection: View {
+    @Bindable var model: SettingsModel
+
+    private static let titles: [HotKeyAction: String] = [
+        .startBreak: "Start break", .snooze: "Snooze", .pauseResume: "Pause or resume", .toggle: "Start or stop Gaze",
+    ]
+
+    var body: some View {
+        Section("Hot keys") {
+            ForEach(HotKeyAction.allCases, id: \.self) { action in
+                HotKeyRecorder(title: Self.titles[action] ?? action.rawValue, chord: Binding {
+                    model.settings.automation.hotKeys[action]
+                } set: { model.settings.automation.hotKeys[action] = $0 })
+            }
+            Text("Works from any app. Needs ⌘ or ⌃ in the chord. The emergency exit (⌃⌥⌘⎋ held 3 seconds) is always separate.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Owns the local key monitor so it is removed when recording ends, or the view goes away.
+@MainActor private final class RecorderState: ObservableObject {
+    @Published var recording = false
+    @Published var message: String?
+    private var monitor: Any?
+
+    func start(_ commit: @escaping (KeyChord) -> Void) {
+        stop()
+        message = nil
+        recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            let f = event.modifierFlags
+            let chord = KeyChord(keyCode: UInt32(event.keyCode), modifiers: KeyChord.carbonModifiers(
+                command: f.contains(.command), shift: f.contains(.shift), option: f.contains(.option), control: f.contains(.control)))
+            if chord.modifiers == 0 && chord.keyCode == 53 { stop(); return nil } // bare Esc cancels
+            if let why = hotKeyRejection(chord) { message = Self.text(why) } else { commit(chord) }
+            stop()
+            return nil // swallowed: the keystroke must not reach the window
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        recording = false
+    }
+
+    static func text(_ r: HotKeyRejection) -> String {
+        switch r {
+        case .optionOnly: "Add \u{2318} or \u{2303}: macOS ignores \u{2325}-only shortcuts"
+        case .emergencyChord: "Reserved for the emergency exit"
+        case .systemChord(let name): "Used by macOS (\(name))"
+        case .noModifier: "Add a modifier key"
+        }
+    }
+}
+
+private struct HotKeyRecorder: View {
+    let title: String
+    @Binding var chord: KeyChord?
+    @StateObject private var state = RecorderState()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                Button(state.recording ? "Press keys\u{2026}" : (chord.map(Self.label) ?? "Record")) {
+                    state.recording ? state.stop() : state.start { chord = $0 }
+                }
+                .controlSize(.large)
+                .accessibilityLabel("\(title) hot key: \(chord.map(Self.label) ?? "none")")
+                if chord != nil { Button("Clear") { chord = nil }.controlSize(.large).accessibilityLabel("Clear \(title) hot key") }
+            }
+            if let m = state.message { Text(m).font(.caption).foregroundStyle(.red) }
+        }
+        .onDisappear { state.stop() }
+    }
+
+    private static let keys: [UInt32: String] = [
+        0: "A", 11: "B", 8: "C", 2: "D", 14: "E", 3: "F", 5: "G", 4: "H", 34: "I", 38: "J", 40: "K", 37: "L", 46: "M",
+        45: "N", 31: "O", 35: "P", 12: "Q", 15: "R", 1: "S", 17: "T", 32: "U", 9: "V", 13: "W", 7: "X", 16: "Y", 6: "Z",
+        18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6", 26: "7", 28: "8", 25: "9", 29: "0",
+        49: "Space", 36: "Return", 48: "Tab", 51: "Delete", 53: "Esc", 123: "\u{2190}", 124: "\u{2192}", 125: "\u{2193}", 126: "\u{2191}",
+        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
+        27: "-", 24: "=", 33: "[", 30: "]", 41: ";", 39: "'", 43: ",", 47: ".", 44: "/", 42: "\\", 50: "`",
+    ]
+
+    static func label(_ c: KeyChord) -> String {
+        (c.modifiers & 0x1000 != 0 ? "\u{2303}" : "") + (c.modifiers & 0x800 != 0 ? "\u{2325}" : "")
+            + (c.modifiers & 0x200 != 0 ? "\u{21E7}" : "") + (c.modifiers & 0x100 != 0 ? "\u{2318}" : "")
+            + (keys[c.keyCode] ?? "Key \(c.keyCode)")
     }
 }

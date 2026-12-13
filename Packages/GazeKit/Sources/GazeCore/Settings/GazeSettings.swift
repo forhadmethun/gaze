@@ -265,6 +265,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         for i in s.plannedBreaks.indices where s.plannedBreaks[i].enabled {
             if s.plannedBreaks[..<i].contains(where: { $0.enabled && $0.overlaps(s.plannedBreaks[i]) }) { s.plannedBreaks[i].enabled = false }
         }
+        s.automation.hotKeys = automation.hotKeys.filter { hotKeyRejection($0.value) == nil }
         return s
     }
 

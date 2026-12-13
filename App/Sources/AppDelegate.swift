@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var engine: Engine?
     private var statusItem: StatusItemController?
     private var hotKey: EmergencyHotKey?
+    private var hotKeys: HotKeyCenter?
     private var pendingURLs: [URL] = []
     private let watchdog = Watchdog()
 
@@ -54,6 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.applyFocus(focus)
         self.statusItem = statusItem
         self.hotKey = hotKey
+        // After the emergency key: Carbon calls the newest handler first, and ours passes on ids it doesn't own.
+        let hotKeys = HotKeyCenter(engine: engine)
+        hotKeys.apply()
+        self.hotKeys = hotKeys
         SettingsWindowController.shared.engine = engine
         OnboardingWindowController.shared.engine = engine
         if !engine.settings.onboardingDone { OnboardingWindowController.shared.show() }

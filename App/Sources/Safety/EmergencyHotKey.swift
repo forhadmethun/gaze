@@ -4,6 +4,7 @@ import os
 
 /// Global ⌃⌥⌘⎋ held for 3 s (pattern from Spikes/hotkey.swift). Carbon hot keys need no Accessibility permission.
 @MainActor final class EmergencyHotKey {
+    static let signature = OSType(0x47415A45)
     private let onTrigger: () -> Void
     private var hotKey: EventHotKeyRef?
     private var handler: EventHandlerRef?
@@ -20,13 +21,18 @@ import os
         // Unretained: the app keeps this object for its whole lifetime.
         let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, me in
             guard let me, let event else { return noErr }
+            // Other hot keys (HotKeyCenter) share this target: only answer for our own id.
+            var id = EventHotKeyID()
+            let got = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                                        MemoryLayout<EventHotKeyID>.size, nil, &id)
+            guard got == noErr, id.signature == EmergencyHotKey.signature, id.id == 1 else { return OSStatus(eventNotHandledErr) }
             let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             let key = Unmanaged<EmergencyHotKey>.fromOpaque(me).takeUnretainedValue()
             MainActor.assumeIsolated { key.handle(pressed: pressed) }
             return noErr
         }, 2, &specs, Unmanaged.passUnretained(self).toOpaque(), &handler)
         let status = RegisterEventHotKey(UInt32(kVK_Escape), UInt32(controlKey | optionKey | cmdKey),
-                                         EventHotKeyID(signature: OSType(0x47415A45), id: 1), GetApplicationEventTarget(), 0, &hotKey)
+                                         EventHotKeyID(signature: Self.signature, id: 1), GetApplicationEventTarget(), 0, &hotKey)
         if installed != noErr || status != noErr {
             // The other two exits (long-press, URL) still work, but this must be loud.
             Logger(category: "safety").fault("emergency hot key unavailable: InstallEventHandler \(installed, privacy: .public), RegisterEventHotKey \(status, privacy: .public)")
