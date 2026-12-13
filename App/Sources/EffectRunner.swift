@@ -26,7 +26,8 @@ import os
         self.panels = panels
         // While the warning is a planned one, Start now starts that planned break.
         toast.model.onStartNow = { [weak self] in
-            if let id = self?.engine?.scheduler.plannedWarning?.id { self?.engine?.send(.plannedStart(id)) } else { self?.engine?.send(.startBreakNow) }
+            guard let engine = self?.engine else { return }
+            engine.send(plainBreakCommand(.startBreakNow, plannedWarning: engine.scheduler.plannedWarning?.id))
         }
         toast.model.onSnooze = { [weak self] s in self?.engine?.send(.snooze(s)) } // hidden during a planned heads-up (canSnooze)
         toast.model.onPromptStart = { [weak self] in self?.engine?.send(.plannedStart($0)) }
@@ -37,7 +38,7 @@ import os
     func run(_ effects: [Effect]) {
         for effect in effects where effect != .persist { // Engine saves on .persist
             switch effect {
-            case .startBreak(let info): breakToken += 1; reminders.setBreakShowing(true); panels.show(info, model: model(info))
+            case .startBreak(let info): breakToken += 1; plannedPrompt = nil; reminders.setBreakShowing(true); panels.show(info, model: model(info)) // no prompt over a break
             case .updateBreak(let info): panels.update(info)
             case .endBreak(let outcome): breakToken += 1; panels.hide(after: outcome); reminders.setBreakShowing(false)
             case .showToast(let kind, let n): showToast(kind, secondsLeft: n)

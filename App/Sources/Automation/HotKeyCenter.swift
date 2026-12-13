@@ -50,7 +50,8 @@ import os
 
     private func fire(index: Int) {
         guard HotKeyAction.allCases.indices.contains(index),
-              let command = hotKeyCommand(HotKeyAction.allCases[index], state: engine.scheduler.state, snoozeOptions: engine.settings.snoozeOptions)
+              let command = hotKeyCommand(HotKeyAction.allCases[index], state: engine.scheduler.state, snoozeOptions: engine.settings.snoozeOptions,
+                                          plannedWarning: engine.scheduler.plannedWarning?.id)
         else { return }
         engine.send(command)
     }

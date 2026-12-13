@@ -4,10 +4,10 @@ import GazeCore
 /// What the matcher needs from one calendar event, so the rule runs without EventKit.
 public struct CalendarEventFacts: Sendable {
     public var isAllDay: Bool, isFree: Bool, attendeeCount: Int
-    public var location: String?, notes: String?, url: String?, title: String, start: Date
-    public init(isAllDay: Bool, isFree: Bool, attendeeCount: Int, location: String?, notes: String?, url: String?, title: String, start: Date) {
+    public var location: String?, notes: String?, url: String?, title: String, start: Date, end: Date
+    public init(isAllDay: Bool, isFree: Bool, attendeeCount: Int, location: String?, notes: String?, url: String?, title: String, start: Date, end: Date) {
         self.isAllDay = isAllDay; self.isFree = isFree; self.attendeeCount = attendeeCount
-        self.location = location; self.notes = notes; self.url = url; self.title = title; self.start = start
+        self.location = location; self.notes = notes; self.url = url; self.title = title; self.start = start; self.end = end
     }
 }
 
@@ -23,7 +23,9 @@ public func calendarEventQualifies(_ e: CalendarEventFacts) -> Bool {
     }
 }
 
-/// The reason for the earliest qualifying event (ties by title, so the shown title never flips); the title is dropped when the user hides titles.
-public func calendarReason(_ events: [CalendarEventFacts], hideTitles: Bool) -> PauseReason? {
-    events.sorted { ($0.start, $0.title) < ($1.start, $1.title) }.first(where: calendarEventQualifies).map { .calendar(title: hideTitles ? nil : $0.title) }
+/// The reason for the earliest qualifying event under way at `now` (ties by title, so the shown title never flips);
+/// the title is dropped when the user hides titles.
+public func calendarReason(_ events: [CalendarEventFacts], hideTitles: Bool, now: Date) -> PauseReason? {
+    events.filter { $0.start <= now && now < $0.end }.sorted { ($0.start, $0.title) < ($1.start, $1.title) }
+        .first(where: calendarEventQualifies).map { .calendar(title: hideTitles ? nil : $0.title) }
 }

@@ -8,7 +8,12 @@ final class HookRunner: Sendable {
     private let running = OSAllocatedUnfairLock(initialState: 0)
 
     func fire(_ events: [HookEvent], hooks: [Hook]) {
-        for e in events { for h in hooks where h.enabled && h.trigger == e.trigger { run(h, event: e) } }
+        for e in events {
+            for h in hooks where h.enabled && h.trigger == e.trigger {
+                guard !h.action.isBlank else { Self.log.debug("hook \(h.id.uuidString, privacy: .public) skipped: blank action"); continue }
+                run(h, event: e)
+            }
+        }
     }
 
     func run(_ hook: Hook, event: HookEvent) {

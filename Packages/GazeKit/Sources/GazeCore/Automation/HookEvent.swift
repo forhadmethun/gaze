@@ -69,6 +69,15 @@ public func hookEnvironment(_ e: HookEvent) -> [String: String] {
     return env
 }
 
+public extension HookAction {
+    /// Whitespace-only text: there is nothing to run.
+    var isBlank: Bool {
+        switch self {
+        case .shell(let t), .appleScript(let t), .shortcut(let t): t.allSatisfy(\.isWhitespace)
+        }
+    }
+}
+
 /// The command text goes to the interpreter as one argv element, never spliced into another string.
 public func hookInvocation(_ action: HookAction, inputFile: URL) -> (executable: String, arguments: [String]) {
     switch action {

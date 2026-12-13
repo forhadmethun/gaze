@@ -74,8 +74,7 @@ import os
         let recorder = StatsRecorder(store: StatsStore(directory: Paths.support.appending(path: "stats", directoryHint: .isDirectory), calendar: .autoupdatingCurrent),
                                      settings: settings.stats)
         self.recorder = recorder
-        if case .abandonBreak(let outcome) = decision, let info = stored?.snapshot.breakInfo {
-            recorder.record(.breakEnded(info.kind, outcome, info.elapsed), at: now.wall)
+        if case .abandonBreak(let snap, let outcome) = decision, let info = snap.breakInfo { // recorded by the launch effects
             Self.log.info("launch abandoned a \(info.kind.rawValue, privacy: .public) break: \(String(describing: outcome), privacy: .public)")
         }
         Self.log.info("launch decision \(String(describing: decision), privacy: .public)")
@@ -95,7 +94,8 @@ import os
     }
 
     func start() {
-        run(scheduler.consumeLaunchEffects()) // once: a later read would record them again
+        // Once: a later read would record them again. No hooks: these describe a break or away from before the launch.
+        run(scheduler.consumeLaunchEffects(), hooks: false)
         let t = DispatchSource.makeTimerSource(queue: .main)
         t.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(100))
         t.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.tick() } }
@@ -179,7 +179,9 @@ import os
         lastStatsMono = now
         recorder.ongoing = scheduler.ongoingSession
         let site: (browser: String, domain: String)?
-        if settings.stats.enabled { site = websites.tick(frontmost: appUsage.frontmost, enabled: settings.stats.websiteBrowsers, mono: now) } else { websites.reset(); site = nil }
+        if !settings.stats.enabled { websites.reset(); site = nil }
+        else if scheduler.isAway { site = nil } // no browser polling while away
+        else { site = websites.tick(frontmost: appUsage.frontmost, enabled: settings.stats.websiteBrowsers, mono: now) }
         recorder.tick(delta: delta, state: scheduler.state, away: scheduler.isAway, frontmostApp: appUsage.frontmost, site: site, wall: Date())
     }
 
@@ -218,9 +220,9 @@ import os
 
     func previewSound(_ choice: SoundChoice, volume: Double) { sounds.preview(choice, volume: volume) }
 
-    private func run(_ fx: [Effect]) {
+    private func run(_ fx: [Effect], hooks fireHooks: Bool = true) {
         for case .record(let e) in fx { recorder.record(e) }
-        hooks.fire(hookEvents(for: fx, state: stateBeforeRun), hooks: settings.automation.hooks)
+        if fireHooks { hooks.fire(hookEvents(for: fx, state: stateBeforeRun), hooks: settings.automation.hooks) }
         stateBeforeRun = scheduler.state
         for case .playSound(let e) in fx { sounds.play(e, settings: settings.sounds, muted: soundsMuted) }
         if fx.contains(where: { if case .endBreak = $0 { true } else { false } }) { reminderClock.breakEnded() }

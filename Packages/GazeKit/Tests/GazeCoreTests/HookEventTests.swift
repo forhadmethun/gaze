@@ -105,3 +105,11 @@ private let info = BreakInfo(kind: .short, total: 20, remaining: 20, skip: .anyt
     let r = try HookProcess.run(executable: "/bin/zsh", arguments: ["-c", "exit 3"], environment: [:], timeout: 5, killGrace: 1)
     #expect(r.status == 3 && !r.killed)
 }
+
+@Test func blankHookActionsAreDetected() {
+    #expect(HookAction.shell("  \n\t").isBlank)
+    #expect(HookAction.appleScript("").isBlank)
+    #expect(HookAction.shortcut(" ").isBlank)
+    #expect(!HookAction.shell("say hi").isBlank)
+    #expect(!HookAction.shortcut("Focus").isBlank)
+}

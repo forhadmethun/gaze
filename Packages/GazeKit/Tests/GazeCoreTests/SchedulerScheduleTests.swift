@@ -152,3 +152,20 @@ private func startsBreak(_ effects: [Effect]) -> Bool {
     let e = h.advance(1, Activity(events: [.init(kind: .unlock, mono: h.mono)])) // 09:10:00, stamped 09:09:59
     #expect(e.contains(.record(.naturalBreak(.short, 599)))) // idle can't backdate the away before the office start
 }
+
+// MARK: - Final review: sessions end with office hours
+
+@Test func leavingHoursEndsTheSession() {
+    var s = settings(weekdays9to5); s.workInterval = 3000
+    var h = Harness(settings: s, wall: date("2026-12-14 16:30:00"))
+    let evening = h.advance(1800) // through 17:00:00
+    #expect(h.scheduler.state == .outsideOfficeHours)
+    let ended = evening.filter { if case .record(.sessionEnded) = $0 { true } else { false } }
+    #expect(ended == [.record(.sessionEnded(duration: 1800, target: 3000))])
+    h.setWall(date("2026-12-15 08:50:00")); h.advance(600) // back before the start, into hours at 09:00
+    #expect(h.scheduler.state == .working)
+    let morning = h.advance(3100) // the first break is due at 09:50 and taken
+    let next = morning.filter { if case .record(.sessionEnded) = $0 { true } else { false } }
+    #expect(next.count == 1)
+    if case .record(.sessionEnded(let d, let t)) = next.first { #expect(d <= 3000 && t == 3000) }
+}

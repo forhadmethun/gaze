@@ -37,8 +37,9 @@ import GazeCore
         attach()
         requestIfNeeded()
         readIfDue()
+        // Decided per tick from the cached facts: an event that starts between reads counts from its start.
         // Not cached: toggling "Hide event titles" takes effect on the next tick.
-        if let reason = calendarReason(facts, hideTitles: hideTitles()) { activity.hardReasons.insert(reason) }
+        if let reason = calendarReason(facts, hideTitles: hideTitles(), now: Date()) { activity.hardReasons.insert(reason) }
     }
 
     private func attach() {
@@ -69,10 +70,10 @@ import GazeCore
         let now = Date()
         guard dirty || lastRead.map({ now.timeIntervalSince($0) >= Self.pollInterval }) ?? true else { return }
         dirty = false; lastRead = now
-        let predicate = store.predicateForEvents(withStart: now, end: now.addingTimeInterval(1), calendars: nil)
+        let predicate = store.predicateForEvents(withStart: now, end: now.addingTimeInterval(Self.pollInterval), calendars: nil) // until the next read
         facts = store.events(matching: predicate).map {
             CalendarEventFacts(isAllDay: $0.isAllDay, isFree: $0.availability == .free, attendeeCount: $0.attendees?.count ?? 0,
-                               location: $0.location, notes: $0.notes, url: $0.url?.absoluteString, title: $0.title ?? "", start: $0.startDate)
+                               location: $0.location, notes: $0.notes, url: $0.url?.absoluteString, title: $0.title ?? "", start: $0.startDate, end: $0.endDate)
         }
     }
 }

@@ -279,10 +279,11 @@ struct SchedulerPlannedTests {
         var h = Harness(settings: settings()); h.advance(1860) // planned break since 10:30:00
         let stored = StoredState(snapshot: h.scheduler.snapshot(wall: h.clock.wall), cleanExit: true, uncleanExits: [])
         let (decision, _) = decideLaunch(stored: stored, now: date("2026-12-14 10:32:00"), shortBreak: 20)
-        #expect(decision == .abandonBreak(.skipped))
+        #expect(decision == .abandonBreak(stored.snapshot, .skipped))
         var h2 = Harness(settings: settings(), wall: date("2026-12-14 10:32:00"))
         h2.scheduler = Scheduler(settings: settings(), calendar: berlin, now: h2.input, launch: decision,
                                  plannedResolved: stored.snapshot.plannedResolved ?? [:])
+        #expect(plannedRecords(h2.scheduler.launchEffects) == [.skipped]) // the quit still records the planned break
         let e = h2.advance(480)
         #expect(starts(e, .planned).isEmpty && prompts(e).isEmpty)
     }
@@ -295,4 +296,20 @@ struct SchedulerPlannedTests {
         let rest = h.advance(300)
         #expect(starts(rest, .planned).isEmpty && prompts(rest).isEmpty)
     }
+}
+
+// MARK: - Final review: a planned break spanning the office start
+
+@Test func plannedBreakAcrossOfficeStartStartsAFreshDay() {
+    let s = settings { $0.officeHours = OfficeHours(enabled: true, days: [2], start: .init(hour: 10, minute: 35), end: .init(hour: 17, minute: 0)) }
+    var h = Harness(settings: s); h.advance(1)
+    #expect(h.scheduler.state == .outsideOfficeHours)
+    h.scheduler.activeWork = 900; h.scheduler.dueAtWork = 1200; h.scheduler.cycleCount = 3 // yesterday's leftovers
+    let e = h.advance(1800) // 10:30:01: the planned break runs
+    #expect(starts(e, .planned).count == 1)
+    h.advance(360) // 10:36:01, inside hours, break still running
+    guard case .onBreak = h.scheduler.state else { Issue.record("break not running"); return }
+    h.send(.skip)
+    #expect(h.scheduler.state == .working)
+    #expect(h.scheduler.activeWorkSeconds == 0 && h.scheduler.cycleCount == 0 && h.scheduler.secondsUntilDue == 1200)
 }

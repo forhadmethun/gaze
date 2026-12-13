@@ -13,12 +13,12 @@ import os
         switch ((url.host() ?? "").lowercased(), url.path()) {
         case ("emergency", _): engine.emergencyExit()
         case ("break", _):
-            if let s = number("seconds") { engine.send(.customBreak(s, .url)) } else { engine.send(.startNextBreak(.url)) }
+            if let s = number("seconds") { engine.send(.customBreak(s, .url)) } else { engine.send(plainBreakCommand(.startNextBreak(.url), plannedWarning: engine.scheduler.plannedWarning?.id)) }
         case ("pause", _):
             if let m = number("minutes") { engine.send(.pause(.minutes(Int(min(max(m, 1), 1440))))) } else { engine.send(.pause(.indefinitely)) }
         case ("resume", _): engine.send(.resume)
         case ("settings", _): SettingsWindowController.shared.show() // opens the window only; URLs never change settings
-        case ("status", _): log.info("status \(String(describing: engine.scheduler.state), privacy: .public)")
+        case ("status", _): log.info("status \(engine.scheduler.state.phase, privacy: .public)") // the full state can carry calendar titles and app names
         case ("presenting", _):
             switch query.first(where: { $0.name == "on" })?.value?.lowercased() {
             case "1", "true", "yes": engine.presenting.isOn = true

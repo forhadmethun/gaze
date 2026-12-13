@@ -33,14 +33,20 @@ public extension KeyChord {
     }
 }
 
-/// Decision 8. Nil when there is nothing to send (no snooze option).
-public func hotKeyCommand(_ action: HotKeyAction, state: SchedulerState, snoozeOptions: [TimeInterval]) -> Command? {
+/// Decision 8. Nil when there is nothing to send (no snooze option, or a planned heads-up, whose toast hides Snooze).
+public func hotKeyCommand(_ action: HotKeyAction, state: SchedulerState, snoozeOptions: [TimeInterval], plannedWarning: UUID? = nil) -> Command? {
     switch action {
-    case .startBreak: return .startBreakNow
-    case .snooze: return snoozeOptions.first.map { .snooze($0) }
+    case .startBreak: return plainBreakCommand(.startBreakNow, plannedWarning: plannedWarning)
+    case .snooze: return plannedWarning == nil ? snoozeOptions.first.map { .snooze($0) } : nil
     case .pauseResume: if case .paused = state { return .resume } else { return .pause(.indefinitely) }
     case .toggle: return state == .stopped ? .start : .stop
     }
+}
+
+/// A break request without a length (hot key, `gaze://break`, Take a Break without minutes): during a planned
+/// heads-up (`Scheduler.plannedWarning`) it starts that planned break, like the toast's Start now.
+public func plainBreakCommand(_ command: Command, plannedWarning: UUID?) -> Command {
+    plannedWarning.map { .plannedStart($0) } ?? command
 }
 
 /// The other action already using `chord`, so a duplicate can't reach `RegisterEventHotKey`.

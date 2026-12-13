@@ -251,6 +251,14 @@ import Testing
     #expect(v[4].enabled) // touches A's end only; B is disabled so it doesn't count
 }
 
+@Test func validatedDropsDuplicatePlannedIDs() {
+    let a = PlannedBreak(name: "Lunch", start: DateComponents(hour: 12), duration: 1800, days: [2])
+    var dup = PlannedBreak(name: "Copy", start: DateComponents(hour: 15), duration: 600, days: [3]); dup.id = a.id
+    let other = PlannedBreak(name: "Walk", start: DateComponents(hour: 16), duration: 600, days: [4])
+    var s = GazeSettings(); s.plannedBreaks = [a, dup, other]
+    #expect(s.validated().plannedBreaks.map(\.name) == ["Lunch", "Walk"]) // the first keeps the id
+}
+
 @Test func crossesMidnightFlag() {
     #expect(PlannedBreak(start: DateComponents(hour: 23, minute: 30), duration: 2700).crossesMidnight)
     #expect(!PlannedBreak(start: DateComponents(hour: 22, minute: 0), duration: 3600).crossesMidnight)

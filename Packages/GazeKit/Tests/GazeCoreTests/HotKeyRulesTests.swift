@@ -63,3 +63,12 @@ private func chord(_ k: UInt32, _ m: UInt32) -> KeyChord { KeyChord(keyCode: k, 
     s.automation.hotKeys = [.snooze: dirty]
     #expect(s.validated().automation.hotKeys == [.snooze: chord(11, ctrl | opt)])
 }
+
+@Test func plannedHeadsUpRoutesPlainBreakRequests() {
+    let id = UUID(), warn = SchedulerState.warning(secondsLeft: 30)
+    guard case .plannedStart(id)? = hotKeyCommand(.startBreak, state: warn, snoozeOptions: [120], plannedWarning: id) else { Issue.record("startBreak"); return }
+    #expect(hotKeyCommand(.snooze, state: warn, snoozeOptions: [120], plannedWarning: id) == nil) // the toast hides Snooze too
+    guard case .pause(.indefinitely)? = hotKeyCommand(.pauseResume, state: warn, snoozeOptions: [120], plannedWarning: id) else { Issue.record("pause"); return }
+    guard case .plannedStart(id) = plainBreakCommand(.startNextBreak(.url), plannedWarning: id) else { Issue.record("url"); return }
+    guard case .startNextBreak(.url) = plainBreakCommand(.startNextBreak(.url), plannedWarning: nil) else { Issue.record("no heads-up"); return }
+}

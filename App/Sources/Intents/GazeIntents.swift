@@ -6,11 +6,13 @@ struct TakeBreakIntent: AppIntent {
     static let description = IntentDescription("Starts a break now.")
     static let openAppWhenRun = false
 
-    @Parameter(title: "Minutes", default: 5, inclusiveRange: (1, 30))
-    var minutes: Int
+    @Parameter(title: "Minutes", description: "Leave empty for 5 minutes, or for a planned break that is about to start.", inclusiveRange: (1, 30))
+    var minutes: Int?
 
     @MainActor func perform() async throws -> some IntentResult {
-        try IntentBridge.requireEngine().send(.customBreak(TimeInterval(min(max(minutes, 1), 30) * 60), .intent))
+        let engine = try IntentBridge.requireEngine()
+        if let minutes { engine.send(.customBreak(TimeInterval(min(max(minutes, 1), 30) * 60), .intent)) }
+        else { engine.send(plainBreakCommand(.customBreak(300, .intent), plannedWarning: engine.scheduler.plannedWarning?.id)) }
         return .result()
     }
 }

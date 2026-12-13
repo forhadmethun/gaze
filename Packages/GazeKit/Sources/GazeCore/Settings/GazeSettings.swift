@@ -262,7 +262,8 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.reminders.blink.interval = Self.clampedInterval(reminders.blink.interval)
         s.reminders.custom = s.reminders.custom.map { var r = $0; r.interval = Self.clampedInterval(r.interval); return r }
         s.stats.retentionDays = min(max(stats.retentionDays, 30), 3650)
-        s.plannedBreaks = plannedBreaks.map { var b = $0; b.duration = b.duration.isFinite ? min(max(b.duration, 60), 7200) : 60; b.days = b.days.filter { (1...7).contains($0) }; return b }
+        var plannedIDs = Set<UUID>() // a duplicate id would share one resolved-today entry: the first keeps it
+        s.plannedBreaks = plannedBreaks.filter { plannedIDs.insert($0.id).inserted }.map { var b = $0; b.duration = b.duration.isFinite ? min(max(b.duration, 60), 7200) : 60; b.days = b.days.filter { (1...7).contains($0) }; return b }
         // The later of two overlapping enabled breaks (array order) loses.
         for i in s.plannedBreaks.indices where s.plannedBreaks[i].enabled {
             if s.plannedBreaks[..<i].contains(where: { $0.enabled && $0.overlaps(s.plannedBreaks[i]) }) { s.plannedBreaks[i].enabled = false }

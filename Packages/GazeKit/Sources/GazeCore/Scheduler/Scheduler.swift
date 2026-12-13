@@ -44,6 +44,7 @@ public struct Scheduler: Sendable {
     var holdOffElapsed: TimeInterval = 0
     var overtimeFrom: TimeInterval? // the due before the first deferral of this due break
     var lastNudge = 0 // overtime minutes last nudged
+    var officeStartPending = false // the break in progress saw time outside office hours
     // Planned breaks (Decisions 2–4): see Scheduler+Planned.swift
     var plannedResolved: [String: String] = [:] // planned id → day key it was resolved on
     var plannedReason: PauseReason? // §6.6 suppression; folded into activeReasons, never into hardReasons
@@ -363,6 +364,7 @@ public struct Scheduler: Sendable {
 
     mutating func beginBreak(_ info: BreakInfo) -> [Effect] {
         let fx = dismissWarning()
+        officeStartPending = state == .outsideOfficeHours
         state = .onBreak(info)
         return fx + flushDeferral() + [.startBreak(info), .playSound(.breakStart)]
     }
@@ -371,6 +373,7 @@ public struct Scheduler: Sendable {
     /// `endedAt` defaults to the last tick, for breaks ended by a command.
     mutating func finishBreak(_ outcome: BreakOutcome, thenWork: Bool = true, endedAt: TimeInterval? = nil) -> [Effect] {
         guard case .onBreak(let info) = state else { return [] }
+        defer { officeStartPending = false }
         markBreakEnd(endedAt ?? lastMono)
         var fx: [Effect] = [.endBreak(outcome), .playSound(.breakEnd), .record(.breakEnded(info.kind, outcome, info.elapsed))]
         lastAway?.undoable = false // undo would now rewind past this break
@@ -382,9 +385,16 @@ public struct Scheduler: Sendable {
         case .planned: fx += endPlannedBreak(outcome, total: info.total)
         }
         if info.kind != .custom && info.kind != .planned && outcome.isCredited { fx += endSession() }
+        let inside = settings.officeHours.contains(plannedWall, calendar: calendar)
         // A planned break can run outside office hours (Decision 2): it returns there, not to work.
-        if info.kind == .planned, thenWork, !settings.officeHours.contains(plannedWall, calendar: calendar) {
+        if info.kind == .planned, thenWork, !inside {
             state = .outsideOfficeHours
+            return fx
+        }
+        // Office hours began during the break: start the day as if the break had ended outside them.
+        if thenWork, officeStartPending, inside {
+            startOfficeDay()
+            state = .working
             return fx
         }
         // resumeWork: an uncredited custom break keeps the old due, which may need the 15 s minimum.
@@ -417,7 +427,7 @@ extension Command {
 
 extension SchedulerState {
     /// The state without its payload, so per-second updates don't count as transitions.
-    var phase: String {
+    public var phase: String {
         switch self {
         case .stopped: "stopped"
         case .working: "working"
