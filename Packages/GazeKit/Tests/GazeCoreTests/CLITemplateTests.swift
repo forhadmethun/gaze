@@ -72,6 +72,8 @@ private func snapshot(_ tag: String, _ active: String, _ due: String) -> String 
 @Test func statusRoundsUpAndHandlesFloats() throws {
     #expect(try run(["status"], state: snapshot("working", "100.5", "1300")).out == "working · next break in 20 min\n")
     #expect(try run(["status"], state: snapshot("deferred", "0", "60.2")).out == "deferred · next break in 2 min\n")
+    #expect(try run(["status"], state: snapshot("working", "5", "1200")).out == "working · next break in 20 min\n")
+    #expect(try run(["status"], state: snapshot("working", "0", "1210")).out == "working · next break in 21 min\n")
     #expect(try run(["status"], state: snapshot("warning", "1200", "1200")).out == "warning\n")
     #expect(try run(["status"], state: snapshot("paused", "10", "1200")).out == "paused\n")
     #expect(try run(["status"], state: snapshot("working", "1500", "1200")).out == "working\n")
@@ -80,4 +82,55 @@ private func snapshot(_ tag: String, _ active: String, _ due: String) -> String 
 @Test func statusWithoutStateFileExitsOne() throws {
     let r = try run(["status"])
     #expect(r.status == 1 && r.out.isEmpty)
+}
+
+@Test func statusWithMissingKeyExitsOneCleanly() throws {
+    let r = try run(["status"], state: #"{"snapshot":{"stateTag":"working"}}"#)
+    #expect(r.status == 1 && r.err == "gaze: unreadable state file\n" && r.out.isEmpty)
+}
+
+// MARK: installCLI
+
+private let tpl = "#!/bin/zsh\n# installed by Gaze\necho __SCHEME__ \"__SUPPORT__\"\n"
+
+private func tmp() throws -> URL {
+    let d = FileManager.default.temporaryDirectory.appending(path: "gaze-inst-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+    return d
+}
+
+private func install(_ d: URL) throws -> URL { try installCLI(template: tpl, scheme: "gaze-test", supportPath: "/s p", to: d) }
+
+@Test func installCreatesMissingFolderWithMode755() throws {
+    let root = try tmp(); defer { try? FileManager.default.removeItem(at: root) }
+    let dest = try install(root.appending(path: "a/b"))
+    #expect(dest.lastPathComponent == "gaze-test")
+    #expect(try String(contentsOf: dest, encoding: .utf8) == "#!/bin/zsh\n# installed by Gaze\necho gaze-test \"/s p\"\n")
+    #expect((try FileManager.default.attributesOfItem(atPath: dest.path(percentEncoded: false))[.posixPermissions] as? Int) == 0o755)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: dest.deletingLastPathComponent().path(percentEncoded: false)) == ["gaze-test"])
+}
+
+@Test func installOverwritesItsOwnFile() throws {
+    let root = try tmp(); defer { try? FileManager.default.removeItem(at: root) }
+    try "#!/bin/zsh\n# installed by Gaze\nold\n".write(to: root.appending(path: "gaze-test"), atomically: true, encoding: .utf8)
+    let dest = try install(root)
+    #expect(try String(contentsOf: dest, encoding: .utf8).contains("echo gaze-test"))
+}
+
+@Test func installRefusesForeignFiles() throws {
+    let fm = FileManager.default
+    func refused(_ make: (URL) throws -> Void) throws {
+        let root = try tmp(); defer { try? fm.removeItem(at: root) }
+        try make(root.appending(path: "gaze-test"))
+        #expect(throws: CLIInstallError.self) { try install(root) }
+    }
+    try refused { try "#!/bin/sh\necho mine\n".write(to: $0, atomically: true, encoding: .utf8) }
+    try refused { try "echo no shebang\n# installed by Gaze\n".write(to: $0, atomically: true, encoding: .utf8) }
+    try refused { try Data([0xFF, 0xFE, 0x00, 0x80]).write(to: $0) }
+    try refused { try fm.createDirectory(at: $0, withIntermediateDirectories: true) }
+    try refused { // a symlink is foreign even when it points at our own file
+        let real = $0.deletingLastPathComponent().appending(path: "real")
+        try "#!/bin/zsh\n# installed by Gaze\n".write(to: real, atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(at: $0, withDestinationURL: real)
+    }
 }

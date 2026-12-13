@@ -28,7 +28,7 @@ case $cmd in
   break|pause)
     if [[ $# -eq 2 ]]; then
       num "$2"
-      [[ $cmd == break ]] && go "break?seconds=$2" || go "pause?minutes=$2"
+      if [[ $cmd == break ]]; then go "break?seconds=$2"; else go "pause?minutes=$2"; fi
     else
       go $cmd
     fi ;;
@@ -43,12 +43,13 @@ case $cmd in
     [[ $# -eq 1 ]] || bad
     f="__SUPPORT__/state.json"
     [[ -r $f ]] || { echo "gaze: no state file (is Gaze running?)" >&2; exit 1; }
-    tag=$(/usr/bin/plutil -extract snapshot.stateTag raw "$f")
-    active=$(/usr/bin/plutil -extract snapshot.activeWork raw "$f")
-    due=$(/usr/bin/plutil -extract snapshot.dueAtWork raw "$f")
+    unreadable() { echo "gaze: unreadable state file" >&2; exit 1; }
+    tag=$(/usr/bin/plutil -extract snapshot.stateTag raw "$f" 2>/dev/null) || unreadable
+    active=$(/usr/bin/plutil -extract snapshot.activeWork raw "$f" 2>/dev/null) || unreadable
+    due=$(/usr/bin/plutil -extract snapshot.dueAtWork raw "$f" 2>/dev/null) || unreadable
     left=$(( due - active ))
     if [[ $tag == (working|warning|countdown|deferred) ]] && (( left > 0 )); then
-      echo "$tag · next break in $(( int(ceil(left / 60)) )) min"
+      echo "$tag · next break in $(( int(ceil(left / 60.0)) )) min"
     else
       echo "$tag"
     fi ;;

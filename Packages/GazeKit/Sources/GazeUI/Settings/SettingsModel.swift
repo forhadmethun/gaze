@@ -43,7 +43,7 @@ public struct SettingsActions {
     /// Runs a hook now with a sample breakStart event (the Test button).
     public var testHook: (Hook) -> Void = { _ in }
     /// Asks for a folder, installs the command-line tool and returns the result text; nil if cancelled.
-    public var installCLI: () async -> String? = { nil }
+    public var installCLI: () async -> CLIInstallResult? = { nil }
     public var systemSounds: () -> [String] = { SoundPolicy.cachedSystemSoundNames }
     public var exportSettings: () -> Void = {}
     public var importSettings: () -> Void = {}
@@ -55,6 +55,10 @@ public struct SettingsActions {
 
     public init(commit: @escaping (GazeSettings) -> Void) { self.commit = commit }
 }
+
+/// What the Install command-line tool row shows afterwards.
+public struct CLIInstallResult: Sendable { public var text: String; public var failed: Bool
+    public init(text: String, failed: Bool) { self.text = text; self.failed = failed } }
 
 /// The in-progress settings the pages edit. Edits commit after a quiet `debounce`, validated and with the preset normalized.
 @Observable @MainActor public final class SettingsModel {

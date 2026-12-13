@@ -89,7 +89,7 @@ private struct HookRow: View {
 
 private struct CLISection: View {
     let model: SettingsModel
-    @State private var result: String?
+    @State private var result: CLIInstallResult?
     @State private var busy = false
 
     var body: some View {
@@ -97,12 +97,19 @@ private struct CLISection: View {
             Button("Install command-line tool\u{2026}") {
                 busy = true
                 Task {
-                    if let text = await model.actions.installCLI() { result = text }
+                    if let r = await model.actions.installCLI() {
+                        result = r
+                        AccessibilityNotification.Announcement(r.text).post()
+                    }
                     busy = false
                 }
             }
             .controlSize(.large).disabled(busy)
-            if let result { Text(result).font(.caption).textSelection(.enabled) }
+            if busy { ProgressView().controlSize(.small).accessibilityLabel("Installing") }
+            if let result {
+                Text(result.text).font(.caption).foregroundStyle(result.failed ? Color.red : Color.primary).textSelection(.enabled)
+                    .accessibilityLabel(result.text)
+            }
             Text("Lets scripts and terminals control Gaze: break, pause, resume, emergency, presenting, settings, status. The default folder is ~/.local/bin; it must be on your shell PATH.")
                 .font(.caption).foregroundStyle(.secondary)
         }
