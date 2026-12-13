@@ -58,7 +58,7 @@ import os
         self.presenting = presenting
         self.runner = runner
         uncleanExits = exits
-        scheduler = Scheduler(settings: settings, calendar: .current, now: now, launch: decision)
+        scheduler = Scheduler(settings: settings, calendar: .autoupdatingCurrent, now: now, launch: decision) // follows time-zone changes (spec §6.12)
         save(cleanExit: false)
     }
 
@@ -109,7 +109,7 @@ import os
         let activity = hub.snapshot()
         lastActivity = activity
         let fx = scheduler.tick(input(activity: activity))
-        if Self.mono() - lastSave >= 30 { save(cleanExit: false) }
+        if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
     }
 
@@ -128,7 +128,7 @@ import os
         switch scheduler.state {
         case .deferred: return true
         case .working, .warning, .countdown, .holdingOff: if scheduler.secondsUntilDue <= max(120, warnLead) { return true }
-        default: break
+        default: return false // stopped, paused, outside hours, safe mode, on a break: nothing to defer
         }
         return IdleSignal.seconds() >= settings.idleThreshold - 10 || frontmostNeedsFullscreen
     }

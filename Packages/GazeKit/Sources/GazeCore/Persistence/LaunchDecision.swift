@@ -11,6 +11,9 @@ public enum LaunchDecision: Equatable, Sendable {
     case safeMode
 }
 
+/// The app saves the snapshot at least this often while running.
+public let snapshotInterval: TimeInterval = 30
+
 /// Unclean exits count toward the crash-loop guard for this long.
 let uncleanExitWindow: TimeInterval = 300
 
@@ -26,7 +29,8 @@ public func decideLaunch(stored: StoredState?, now: Date, shortBreak: TimeInterv
         let taken = s.breakInfo.map { (s.breakElapsed ?? $0.elapsed) >= 0.5 * $0.total } ?? false
         return (.abandonBreak(taken ? .taken : .skipped), exits)
     }
-    let downtime = now.timeIntervalSince(s.savedAt)
+    // After a crash the snapshot may be up to one save interval stale, and that time may have been work.
+    let downtime = now.timeIntervalSince(s.savedAt) - (stored.cleanExit ? 0 : snapshotInterval)
     return (downtime >= shortBreak ? .creditAway(s, away: downtime) : .restore(s), exits)
 }
 

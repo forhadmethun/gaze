@@ -61,6 +61,14 @@ private func restored(_ launch: LaunchDecision, settings: GazeSettings = GazeSet
         #expect(exits == [now])
     }
 
+    @Test func uncleanExitSubtractsSnapshotSlackFromDowntime() {
+        let s = snap(savedAt: now - 45) // up to 30 s of that was work after the last snapshot
+        #expect(decideLaunch(stored: stored(s, clean: false), now: now, shortBreak: 20).0 == .restore(s))
+        let s2 = snap(savedAt: now - 600)
+        #expect(decideLaunch(stored: stored(s2, clean: false), now: now, shortBreak: 20).0 == .creditAway(s2, away: 570))
+        #expect(decideLaunch(stored: stored(s, clean: true), now: now, shortBreak: 20).0 == .creditAway(s, away: 45))
+    }
+
     @Test func twoUncleanWithinFiveMinutesIsSafeMode() {
         let (d, exits) = decideLaunch(stored: stored(snap(), clean: false, exits: [now - 120]), now: now, shortBreak: 20)
         #expect(d == .safeMode)
