@@ -52,7 +52,7 @@ struct SmartPausePage: View {
                             Text("While in front and fullscreen").tag(DeepFocusApp.Mode.foregroundFullscreen)
                         }
                         Button { model.settings.smartPause.deepFocusApps.removeAll { $0.bundleID == app.bundleID } } label: {
-                            Image(systemName: "minus.circle")
+                            Image(systemName: "minus.circle").frame(minWidth: 28, minHeight: 28).contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless).accessibilityLabel("Remove \(app.bundleID)")
                     }

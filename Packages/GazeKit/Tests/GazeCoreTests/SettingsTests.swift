@@ -98,3 +98,40 @@ import Testing
     try store.save(s)
     #expect(store.load().maxSoftDeferral == nil)
 }
+
+/// Guards the hand-written `encode(to:)`: every field non-default must survive encode then decode.
+@Test func everyFieldSurvivesEncodeDecode() throws {
+    var s = GazeSettings()
+    s.schemaVersion = 2; s.preset = .wellness; s.workInterval = 1500; s.shortBreak = 45; s.longBreak = 300; s.longEvery = 2
+    s.warnLead = 30; s.countdownLead = 10; s.difficulty = .hardcore; s.snoozeOptions = [120]; s.maxSnoozes = 1
+    s.snoozeOnlyDuringWarning = true; s.idleThreshold = 300; s.cooldown = 60; s.maxSoftDeferral = nil; s.holdOffCap = 30
+    s.officeHours = OfficeHours(enabled: true, days: [1, 7], start: DateComponents(hour: 8, minute: 30), end: DateComponents(hour: 18, minute: 15))
+    s.tomorrowFallbackHour = 7
+    s.smartPause = SmartPauseSettings(meeting: false, video: false, fullscreen: false, deepFocus: false, videoFrontmostOnly: false,
+                                      micIgnoreBundleIDs: ["a"], cameraIgnoreDeviceIDs: ["b"], videoHolderIgnore: ["c"],
+                                      deepFocusApps: [DeepFocusApp(bundleID: "d", mode: .foregroundFullscreen)])
+    s.menuBarStyle = .progressRing; s.menuBarMode = .sinceLastBreak; s.hideMenuBarIcon = true
+    s.showOnAllDisplays = false; s.launchAtLogin = true; s.onboardingDone = true
+    // Every stored property above differs from the default (appearance/content/sounds have no fields yet).
+    let d = GazeSettings()
+    for (a, b) in zip(Mirror(reflecting: s).children, Mirror(reflecting: d).children)
+    where !["appearance", "content", "sounds"].contains(a.label ?? "") {
+        #expect(String(describing: a.value) != String(describing: b.value), "\(a.label ?? "?") is still the default")
+    }
+    #expect(try JSONDecoder().decode(GazeSettings.self, from: JSONEncoder().encode(s)) == s)
+}
+
+@Test func warnLeadIsClamped() {
+    var s = GazeSettings()
+    s.warnLead = 1; #expect(s.validated().warnLead == 15)
+    s.warnLead = 900; #expect(s.validated().warnLead == 300)
+    s.workInterval = 60; s.warnLead = 120; #expect(s.validated().warnLead == 60)
+}
+
+@Test func enabledOfficeHoursWithNoDaysGetDefaultDays() {
+    var s = GazeSettings()
+    s.officeHours.enabled = true; s.officeHours.days = []
+    #expect(s.validated().officeHours.days == OfficeHours.default.days)
+    s.officeHours.enabled = false
+    #expect(s.validated().officeHours.days == [])
+}

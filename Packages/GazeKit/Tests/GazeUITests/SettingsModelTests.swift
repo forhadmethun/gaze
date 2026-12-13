@@ -10,13 +10,19 @@ import Testing
         return m
     }
 
+    /// Polls instead of a fixed sleep, so a slow CI machine doesn't fail the test.
+    private func waitUntil(_ done: () -> Bool) async throws {
+        let end = ContinuousClock.now + .seconds(2)
+        while !done(), ContinuousClock.now < end { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
     @Test func editsAreDebouncedIntoOneValidatedNormalizedCommit() async throws {
         var commits: [GazeSettings] = []
         let m = model { commits.append($0) }
         m.settings.workInterval = 900
         m.settings.workInterval = 10 // below the 60 s floor
         #expect(commits.isEmpty)
-        try await Task.sleep(for: .milliseconds(120))
+        try await waitUntil { !commits.isEmpty }
         #expect(commits.count == 1)
         #expect(commits.first?.workInterval == 60 && commits.first?.preset == .custom)
         #expect(m.settings == commits.first) // the UI shows what was saved
@@ -37,7 +43,10 @@ import Testing
     @Test func resetDoesNotCommit() async throws {
         var commits = 0
         let m = model { _ in commits += 1 }
+        m.settings.maxSnoozes = 7 // a pending edit that reset must drop
         m.reset(to: .preset(.wellness))
+        m.flush() // nothing pending after reset
+        #expect(commits == 0)
         try await Task.sleep(for: .milliseconds(80))
         #expect(commits == 0 && m.settings == .preset(.wellness))
     }

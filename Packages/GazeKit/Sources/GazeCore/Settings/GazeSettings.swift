@@ -136,9 +136,12 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.cooldown = max(cooldown, 0)
         s.holdOffCap = max(holdOffCap, 0)
         s.maxSoftDeferral = maxSoftDeferral.map { max($0, 60) }
+        s.warnLead = min(max(warnLead, 15), 300, s.workInterval) // work is ≥ 60, so this stays ≥ 15
+        if s.officeHours.enabled && s.officeHours.days.isEmpty { s.officeHours.days = OfficeHours.default.days }
         return s
     }
 
+    // A new key must also be written in `encode(to:)`; `everyFieldSurvivesEncodeDecode` catches a missed one.
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, preset, workInterval, shortBreak, longBreak, longEvery, warnLead, countdownLead
         case difficulty, snoozeOptions, maxSnoozes, snoozeOnlyDuringWarning, idleThreshold, cooldown

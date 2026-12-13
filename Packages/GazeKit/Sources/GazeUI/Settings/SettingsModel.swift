@@ -50,6 +50,7 @@ public struct SettingsActions {
     /// Shows settings that are already saved (window opened, import, restore defaults) without committing them again.
     public func reset(to s: GazeSettings) {
         pending?.cancel()
+        pending = nil
         committed = s
         settings = s
     }

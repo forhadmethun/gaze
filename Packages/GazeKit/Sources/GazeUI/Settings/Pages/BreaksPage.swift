@@ -59,7 +59,7 @@ struct BreaksPage: View {
                     HStack {
                         Stepper("Option \(i + 1): \(durationText(snoozeOption(i).wrappedValue))",
                                 value: minutes(snoozeOption(i)), in: 1...120)
-                        Button { model.settings.snoozeOptions.remove(at: i) } label: { Image(systemName: "minus.circle") }
+                        Button { model.settings.snoozeOptions.remove(at: i) } label: { Image(systemName: "minus.circle").frame(minWidth: 28, minHeight: 28).contentShape(Rectangle()) }
                             .buttonStyle(.borderless).disabled(model.settings.snoozeOptions.count <= 1)
                             .accessibilityLabel("Remove snooze option \(i + 1)")
                     }

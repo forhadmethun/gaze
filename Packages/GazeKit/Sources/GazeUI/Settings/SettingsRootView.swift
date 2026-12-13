@@ -111,7 +111,7 @@ struct StringListEditor: View {
                 HStack {
                     Text(item).textSelection(.enabled)
                     Spacer()
-                    Button { items.removeAll { $0 == item } } label: { Image(systemName: "minus.circle") }
+                    Button { items.removeAll { $0 == item } } label: { Image(systemName: "minus.circle").frame(minWidth: 28, minHeight: 28).contentShape(Rectangle()) }
                         .buttonStyle(.borderless).accessibilityLabel("Remove \(item)")
                 }
             }

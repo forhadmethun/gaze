@@ -19,7 +19,10 @@ import UniformTypeIdentifiers
         guard let engine else { return }
         let model = model ?? SettingsModel(settings: engine.settings, actions: actions())
         self.model = model
-        if window?.isVisible != true { model.reset(to: engine.settings) }
+        if window?.isVisible != true {
+            model.flush() // a minimized window can still hold an edit inside the debounce
+            model.reset(to: engine.settings)
+        }
         let window = window ?? makeWindow(model)
         self.window = window
         NSApp.activate()
@@ -91,7 +94,10 @@ import UniformTypeIdentifiers
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            let s = try engine.settingsStore.importSettings(from: url).normalizedPreset()
+            var s = try engine.settingsStore.importSettings(from: url).normalizedPreset()
+            // Like restore defaults: onboarding and launch-at-login are this Mac's state, not portable preferences.
+            s.onboardingDone = engine.settings.onboardingDone
+            s.launchAtLogin = engine.settings.launchAtLogin
             model?.reset(to: s)
             engine.update(settings: s)
         } catch {
