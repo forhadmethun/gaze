@@ -27,13 +27,20 @@ public struct QuickLookChips: Equatable {
 struct QuickLookChipsView: View {
     var chips: QuickLookChips
 
-    private func chip(_ symbol: String, _ text: String, _ color: Color = .primary) -> some View {
+    private func chip(_ symbol: String, _ text: String, label: String, _ color: Color = .primary) -> some View {
         HStack(spacing: Tokens.space[0]) {
             Text(symbol)
             Text(text).font(Tokens.number(size: 13)).foregroundStyle(color)
         }
         .padding(.horizontal, Tokens.space[1]).padding(.vertical, Tokens.space[0])
         .background(.quaternary, in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private static func spoken(_ s: TimeInterval) -> String {
+        let m = Int(s / 60), h = m / 60
+        return h > 0 ? "\(h) \(h == 1 ? "hour" : "hours") \(m % 60) minutes" : "\(m) \(m == 1 ? "minute" : "minutes")"
     }
 
     private static func color(_ band: ScoreBand) -> Color {
@@ -42,13 +49,12 @@ struct QuickLookChipsView: View {
 
     var body: some View {
         HStack(spacing: Tokens.space[1]) {
-            chip("⏱", QuickLookChips.duration(chips.screenTime))
-            chip("☕", "\(chips.breaks)")
+            chip("⏱", QuickLookChips.duration(chips.screenTime), label: "Screen time \(Self.spoken(chips.screenTime))")
+            chip("☕", "\(chips.breaks)", label: "\(chips.breaks) \(chips.breaks == 1 ? "break" : "breaks") taken")
             if let score = chips.score {
-                chip("★", "\(score)", Self.color(scoreBand(score)))
+                chip("★", "\(score)", label: "Screen Score \(score)", Self.color(scoreBand(score)))
             }
         }
-        .accessibilityElement(children: .combine)
     }
 }
 

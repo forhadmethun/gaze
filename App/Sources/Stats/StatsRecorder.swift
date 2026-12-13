@@ -36,31 +36,10 @@ import os
         guard settings.enabled else { return }
         let day = dayKey(wall, calendar: calendar)
         if day != lastDay { flush(); lastDay = day; prune() }
-        guard delta > 0 else { return }
-        var onBreak = false
-        if case .onBreak = state { onBreak = true }
-        let screen = away || onBreak ? 0 : delta
-        var active = 0.0
-        switch state {
-        case .working, .warning, .countdown, .deferred: active = away ? 0 : delta // where the scheduler counts work
-        default: break
-        }
-        // A tick that crosses local midnight is split, so each day gets its own share.
-        let midnight = calendar.startOfDay(for: wall), before = wall.timeIntervalSince(midnight)
-        if delta > before, before >= 0 {
-            let f = before / delta
-            add(screen * (1 - f), active * (1 - f), app: frontmostApp, site: site, at: midnight.addingTimeInterval(-0.001))
-            add(screen * f, active * f, app: frontmostApp, site: site, at: wall)
-        } else {
-            add(screen, active, app: frontmostApp, site: site, at: wall)
-        }
+        recordTick(store: store, calendar: calendar, settings: settings, delta: delta, state: state, away: away, app: frontmostApp, site: site,
+                   ownBundleID: Bundle.main.bundleIdentifier, wall: wall)
         sinceFlush += delta
         if sinceFlush >= Self.flushInterval { flush() }
-    }
-
-    private func add(_ screen: TimeInterval, _ active: TimeInterval, app: String?, site: (browser: String, domain: String)?, at: Date) {
-        guard screen > 0 || active > 0 else { return }
-        store.addTime(screen: screen, active: active, app: settings.appUsage && screen > 0 ? app : nil, site: screen > 0 ? site : nil, at: at)
     }
 
     func flush() {
