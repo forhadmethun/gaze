@@ -234,6 +234,8 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.sounds.volume = min(max(sounds.volume.isFinite ? sounds.volume : SoundSettings.default.volume, 0), 1)
         s.content.myMessages = Self.dedupedKeepingBlanks(content.myMessages)
         s.content.toastLines = Self.dedupedKeepingBlanks(content.toastLines)
+        s.officeHours.days = officeHours.days.filter { (1...7).contains($0) }
+        s.tomorrowFallbackHour = min(max(tomorrowFallbackHour, 0), 23)
         if s.officeHours.enabled && s.officeHours.days.isEmpty { s.officeHours.days = OfficeHours.default.days }
         return s
     }

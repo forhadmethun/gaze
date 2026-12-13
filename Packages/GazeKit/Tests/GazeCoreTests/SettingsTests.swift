@@ -150,6 +150,16 @@ import Testing
     #expect(s.validated().officeHours.days == [])
 }
 
+@Test func officeDaysAndFallbackHourAreClamped() {
+    var s = GazeSettings()
+    s.officeHours.enabled = true; s.officeHours.days = [0, 2, 8]
+    #expect(s.validated().officeHours.days == [2])
+    s.officeHours.days = [0, 9]
+    #expect(s.validated().officeHours.days == OfficeHours.default.days)
+    s.tomorrowFallbackHour = 24; #expect(s.validated().tomorrowFallbackHour == 23)
+    s.tomorrowFallbackHour = -1; #expect(s.validated().tomorrowFallbackHour == 0)
+}
+
 @Test func soundVolumeIsClampedAndDecodeTolerant() throws {
     var s = GazeSettings()
     s.sounds.volume = 7; #expect(s.validated().sounds.volume == 1)
