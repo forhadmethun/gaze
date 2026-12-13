@@ -31,6 +31,9 @@ public struct SettingsActions {
     public var screenRecordingGranted: () -> Bool = { false }
     public var requestScreenRecording: () -> Bool = { false }
     public var openScreenRecordingSettings: () -> Void = {}
+    /// Whether the Allow button was pressed before (persisted: the system asks only once, so a denial must outlive the page).
+    public var screenRecordingAsked: () -> Bool = { false }
+    public var markScreenRecordingAsked: () -> Void = {}
     public var statsSnapshot: () -> StatsSnapshot = { StatsSnapshot() }
     /// Erases every stored stat, on disk and in memory.
     public var deleteAllStats: () -> Void = {}

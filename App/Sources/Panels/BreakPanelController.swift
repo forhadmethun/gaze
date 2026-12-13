@@ -22,7 +22,8 @@ import os
         }
     }
 
-    func show(_ info: BreakInfo, model: BreakViewModel) {
+    /// `skipCapture`: the Mac is about to lock, so a still of the screen would be wasted (and the async path delays the panels).
+    func show(_ info: BreakInfo, model: BreakViewModel, skipCapture: Bool = false) {
         generation += 1
         removePanels()
         model.info = info
@@ -31,7 +32,7 @@ import os
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: BreakView.announcement(total: info.total), .priority: NSAccessibilityPriorityLevel.high.rawValue])
         // The preflight never prompts; without permission no ScreenCaptureKit call is made and the texture shows.
-        guard case .split = model.appearance.background else { return rebuildForScreens() }
+        guard !skipCapture, case .split = model.appearance.background else { return rebuildForScreens() }
         guard CGPreflightScreenCaptureAccess() else {
             log.info("split break without Screen Recording permission: texture only, no capture")
             return rebuildForScreens()

@@ -18,3 +18,6 @@ public enum TextureKind: Codable, Hashable, Sendable {
         }
     }
 }
+
+/// Lock the Mac when a scheduled or UI-started short/long break begins.
+public enum LockOnBreak: String, Codable, CaseIterable, Sendable { case off, longOnly, all }

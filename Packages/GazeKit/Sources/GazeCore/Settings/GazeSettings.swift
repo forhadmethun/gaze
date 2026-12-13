@@ -231,6 +231,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
     public var plannedBreaks: [PlannedBreak] = []
     public var stats = StatsSettings()
     public var automation = AutomationSettings()
+    public var lockOnBreak: LockOnBreak = .off
 
     public init() {}
 
@@ -289,7 +290,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         case maxSoftDeferral, holdOffCap, officeHours, tomorrowFallbackHour, smartPause
         case menuBarStyle, menuBarMode, hideMenuBarIcon, appearance, content, sounds
         case showOnAllDisplays, launchAtLogin, onboardingDone
-        case reminders, plannedBreaks, stats, automation
+        case reminders, plannedBreaks, stats, automation, lockOnBreak
     }
 
     /// Synthesized encoding drops nil keys, so a "Never" `maxSoftDeferral` would reload as the default. Write it as null.
@@ -312,6 +313,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         try c.encode(onboardingDone, forKey: .onboardingDone)
         try c.encode(reminders, forKey: .reminders); try c.encode(plannedBreaks, forKey: .plannedBreaks)
         try c.encode(stats, forKey: .stats); try c.encode(automation, forKey: .automation)
+        try c.encode(lockOnBreak, forKey: .lockOnBreak)
     }
 
     public init(from decoder: Decoder) throws {
@@ -351,5 +353,6 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         plannedBreaks = try c.tolerantArray(PlannedBreak.self, forKey: .plannedBreaks) ?? d.plannedBreaks
         stats = try c.decodeIfPresent(StatsSettings.self, forKey: .stats) ?? d.stats
         automation = try c.decodeIfPresent(AutomationSettings.self, forKey: .automation) ?? d.automation
+        lockOnBreak = (try? c.decodeIfPresent(LockOnBreak.self, forKey: .lockOnBreak)) ?? d.lockOnBreak
     }
 }

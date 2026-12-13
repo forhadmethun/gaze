@@ -13,6 +13,7 @@ public struct BreakView: View {
     var still: CGImage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
+    @State private var opened = false
 
     public init(model: BreakViewModel, screen: NSScreen? = nil, still: CGImage? = nil) {
         self.model = model; self.screen = screen; self.still = still
@@ -90,7 +91,11 @@ public struct BreakView: View {
         }
         .overlay(alignment: .bottom) { if !model.welcomeBack { pills(Self.visibleButtons(for: info)) } }
         .overlay(alignment: .topLeading) { EmergencyTarget(onTrigger: model.onEmergency).padding(Tokens.space[3]) }
-        .onAppear { withAnimation(.easeOut(duration: 0.6)) { appeared = true } }
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.6)) { appeared = true }
+            // One run-loop turn later, so the halves' spring doesn't play before the window is on screen.
+            DispatchQueue.main.async { opened = true }
+        }
     }
 
     /// Only the background layer changes for a split break: text, pills and the emergency target stay above it.
@@ -98,7 +103,7 @@ public struct BreakView: View {
     @ViewBuilder private var background: some View {
         let a = model.appearance
         if case .split = a.background {
-            SplitScreenView(still: still, open: appeared && !model.welcomeBack, reduceMotion: reduceMotion) {
+            SplitScreenView(still: still, open: opened && !model.welcomeBack, reduceMotion: reduceMotion) {
                 BackgroundView(a.background, screen: screen, dim: a.dim, blur: a.blur)
             }
         } else {

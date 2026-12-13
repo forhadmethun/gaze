@@ -80,7 +80,7 @@ extension Scheduler {
         holdOffElapsed += delta
         guard !holdOffActive || holdOffElapsed >= settings.holdOffCap else { return [] }
         let kind = nextBreakKind
-        return beginBreak(makeBreak(kind, total: length(of: kind), source: .schedule))
+        return beginBreak(makeBreak(kind, total: length(of: kind), source: .schedule), locks: true)
     }
 
     /// One `record(.deferred)` per deferral, emitted once the scheduler has left `deferred`.

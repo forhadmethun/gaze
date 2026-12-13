@@ -38,9 +38,10 @@ import os
     func run(_ effects: [Effect]) {
         for effect in effects where effect != .persist { // Engine saves on .persist
             switch effect {
-            case .startBreak(let info): breakToken += 1; plannedPrompt = nil; reminders.setBreakShowing(true); panels.show(info, model: model(info)) // no prompt over a break
+            case .startBreak(let info): breakToken += 1; plannedPrompt = nil; reminders.setBreakShowing(true); panels.show(info, model: model(info), skipCapture: effects.contains(.lockScreen)) // no prompt over a break
             case .updateBreak(let info): panels.update(info)
             case .endBreak(let outcome): breakToken += 1; panels.hide(after: outcome); reminders.setBreakShowing(false)
+            case .lockScreen: MacLocker.lock() // after `.startBreak` in the batch, so the panels are already up
             case .showToast(let kind, let n): showToast(kind, secondsLeft: n)
             case .showPlannedPrompt(let p): showPrompt(p)
             case .hidePlannedPrompt: plannedPrompt = nil

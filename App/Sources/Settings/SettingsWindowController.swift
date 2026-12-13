@@ -85,6 +85,8 @@ import UniformTypeIdentifiers
         a.openCalendarSettings = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!) }
         a.screenRecordingGranted = { CGPreflightScreenCaptureAccess() }
         a.requestScreenRecording = { CGRequestScreenCaptureAccess() }
+        a.screenRecordingAsked = { UserDefaults.standard.bool(forKey: "screenRecordingAsked") }
+        a.markScreenRecordingAsked = { UserDefaults.standard.set(true, forKey: "screenRecordingAsked") }
         a.openScreenRecordingSettings = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!) }
         a.statsSnapshot = { [weak self] in self?.statsSnapshot() ?? StatsSnapshot() }
         a.deleteAllStats = { [weak self] in self?.engine?.recorder.deleteAll() }

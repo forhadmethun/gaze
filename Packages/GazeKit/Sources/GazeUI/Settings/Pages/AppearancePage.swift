@@ -127,12 +127,13 @@ struct AppearancePage: View {
                 } else {
                     Button("Allow Screen Recording…") {
                         screenRecording = model.actions.requestScreenRecording()
-                        askedScreenRecording = true // the system asks only once; after that, only Settings can grant it
+                        model.actions.markScreenRecordingAsked(); askedScreenRecording = true // the system asks only once; after that, only Settings can grant it
                     }
                 }
             }
         }
         .task {
+            askedScreenRecording = model.actions.screenRecordingAsked()
             while !Task.isCancelled {
                 screenRecording = model.actions.screenRecordingGranted()
                 try? await Task.sleep(for: .seconds(1))
