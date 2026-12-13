@@ -59,3 +59,13 @@ If either is missing, v2 still ships the feature; note it as unverified (see `do
 | Recording ⌥K is refused with "Add ⌘ or ⌃: macOS ignores ⌥-only shortcuts" | Release | |
 | Recording a chord already used by another action is refused with "Already used by <action>" | Release | |
 | SAFETY-CRITICAL: with user hot keys set, the emergency chord ⌃⌥⌘⎋ held 3 s still ends a break | Release | |
+
+## Calendar Smart Pause (Task 15)
+
+| Check | Build | Result |
+|---|---|---|
+| Settings, Smart Pause, turn on "Calendar events": macOS asks for calendar access once | Release | |
+| During a timed event with a Zoom link (or guests), the menu bar shows "Calendar · <title>" and a due break waits | Release | |
+| With "Hide event titles" on it shows "Calendar" (within 60 s) | Release | |
+| A calendar event does not end a break already in progress | Release | |
+| Deny access: the page shows "Needs calendar access" with Open Settings, which opens Privacy, Calendars | Release | |

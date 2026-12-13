@@ -31,6 +31,7 @@ import os
     private var lastSave: TimeInterval = 0
     private var napGuard: NSObjectProtocol?
     let presenting: PresentingSignal
+    let calendar: CalendarSignal
     /// The latest snapshot's activity, for the sound mute rule.
     private(set) var lastActivity = Activity()
     private let sounds = SoundPlayer()
@@ -65,7 +66,7 @@ import os
     /// Monotonic seconds from a fixed reference. ContinuousClock keeps counting through sleep, which away accounting needs.
     nonisolated static func mono() -> TimeInterval { MonoClock.now() }
 
-    init(settings settingsStore: SettingsStore, state stateStore: StateStore, hub: SignalHub, presenting: PresentingSignal, runner: EffectRunner) {
+    init(settings settingsStore: SettingsStore, state stateStore: StateStore, hub: SignalHub, presenting: PresentingSignal, calendar: CalendarSignal, runner: EffectRunner) {
         let settings = settingsStore.load()
         let now = TickInput(mono: Self.mono(), wall: Date())
         let stored = stateStore.load()
@@ -84,6 +85,7 @@ import os
         self.stateStore = stateStore
         self.hub = hub
         self.presenting = presenting
+        self.calendar = calendar
         self.runner = runner
         uncleanExits = exits
         scheduler = Scheduler(settings: settings, calendar: .autoupdatingCurrent, now: now, launch: decision,

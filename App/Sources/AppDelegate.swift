@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Fullscreen runs before deep focus, which reads its poll for this tick.
         let fullscreen = FullscreenSignal(enabled: { sp().fullscreen },
                                           shouldPoll: { [weak self] in poll() && (sp().fullscreen || self?.engine?.frontmostNeedsFullscreen == true) })
+        let calendar = CalendarSignal(enabled: { sp().calendar }, hideTitles: { sp().hideCalendarTitles })
         let engine = Engine(settings: SettingsStore(directory: Paths.support), state: StateStore(directory: Paths.support),
                             hub: SignalHub(signals: [
                                 IdleSignal(), AwayEventSignal(), HoldOffSignal(),
@@ -32,8 +33,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 fullscreen,
                                 DeepFocusSignal(enabled: { sp().deepFocus }, apps: { sp().deepFocusApps },
                                                 fullscreenBundleID: { [weak fullscreen] in fullscreen?.fullscreenBundleID }),
-                                presenting, FocusFilterSignal.shared,
-                            ]), presenting: presenting, runner: runner)
+                                presenting, FocusFilterSignal.shared, calendar,
+                            ]), presenting: presenting, calendar: calendar, runner: runner)
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine
         let statusItem = StatusItemController(engine: engine, openSettings: { [weak self] in self?.showSettings() })

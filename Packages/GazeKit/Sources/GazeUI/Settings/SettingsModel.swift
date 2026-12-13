@@ -23,6 +23,9 @@ public struct SettingsActions {
     /// Browsers whose Automation permission was refused on the last poll.
     public var websitePermissionNeeded: () -> Set<String> = { [] }
     public var openAutomationSettings: () -> Void = {}
+    /// Calendar access was denied or restricted while Calendar Smart Pause is on.
+    public var calendarPermissionNeeded: () -> Bool = { false }
+    public var openCalendarSettings: () -> Void = {}
     public var statsSnapshot: () -> StatsSnapshot = { StatsSnapshot() }
     /// Erases every stored stat, on disk and in memory.
     public var deleteAllStats: () -> Void = {}

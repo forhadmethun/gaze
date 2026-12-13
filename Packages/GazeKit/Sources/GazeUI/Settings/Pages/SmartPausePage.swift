@@ -4,6 +4,7 @@ import SwiftUI
 struct SmartPausePage: View {
     @Bindable var model: SettingsModel
     @State private var cameras: [(uid: String, name: String)] = []
+    @State private var calendarDenied = false
 
     var body: some View {
         Form {
@@ -14,6 +15,20 @@ struct SmartPausePage: View {
                     .disabled(!model.settings.smartPause.video).padding(.leading, Tokens.space[3])
                 Toggle("Fullscreen apps and games", isOn: $model.settings.smartPause.fullscreen)
                 Toggle("Deep-focus apps", isOn: $model.settings.smartPause.deepFocus)
+            }
+            Section("Calendar events") {
+                Toggle("Calendar events", isOn: $model.settings.smartPause.calendar)
+                Toggle("Hide event titles", isOn: $model.settings.smartPause.hideCalendarTitles)
+                    .disabled(!model.settings.smartPause.calendar).padding(.leading, Tokens.space[3])
+                if model.settings.smartPause.calendar && calendarDenied {
+                    HStack {
+                        Label("Needs calendar access", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Spacer()
+                        Button("Open Settings", action: model.actions.openCalendarSettings)
+                    }
+                }
+                Text("Delays breaks during a timed event that has guests or a call link. Event details stay on your Mac.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Timing") {
                 Stepper("Idle after \(durationText(model.settings.idleThreshold))",
@@ -66,7 +81,10 @@ struct SmartPausePage: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { cameras = model.actions.cameras() }
+        .onAppear { cameras = model.actions.cameras(); calendarDenied = model.actions.calendarPermissionNeeded() }
+        .onChange(of: model.settings.smartPause.calendar) {
+            Task { try? await Task.sleep(for: .seconds(2)); calendarDenied = model.actions.calendarPermissionNeeded() }
+        }
     }
 
     /// Connected cameras, plus ignored ones that are unplugged (so they can still be un-ignored).
