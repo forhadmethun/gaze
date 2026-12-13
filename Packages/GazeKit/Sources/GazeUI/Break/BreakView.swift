@@ -9,10 +9,14 @@ public struct BreakView: View {
     var model: BreakViewModel
     /// This panel's display, for the per-screen wallpaper.
     var screen: NSScreen?
+    /// This display's still for a split-the-screen break; nil shows the texture.
+    var still: CGImage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
 
-    public init(model: BreakViewModel, screen: NSScreen? = nil) { self.model = model; self.screen = screen }
+    public init(model: BreakViewModel, screen: NSScreen? = nil, still: CGImage? = nil) {
+        self.model = model; self.screen = screen; self.still = still
+    }
 
     /// Which pills show. `.none` (Hardcore) shows nothing at all.
     public static func visibleButtons(for info: BreakInfo) -> Set<BreakButton> {
@@ -66,7 +70,7 @@ public struct BreakView: View {
         let info = model.info
         let left = Int(max(0, info.remaining).rounded(.up))
         ZStack {
-            BackgroundView(model.appearance.background, screen: screen, dim: model.appearance.dim, blur: model.appearance.blur)
+            background
             VStack(spacing: Tokens.space[5]) {
                 if model.welcomeBack {
                     Text("Welcome back").font(.system(size: 44, weight: .semibold, design: .rounded))
@@ -87,6 +91,19 @@ public struct BreakView: View {
         .overlay(alignment: .bottom) { if !model.welcomeBack { pills(Self.visibleButtons(for: info)) } }
         .overlay(alignment: .topLeading) { EmergencyTarget(onTrigger: model.onEmergency).padding(Tokens.space[3]) }
         .onAppear { withAnimation(.easeOut(duration: 0.6)) { appeared = true } }
+    }
+
+    /// Only the background layer changes for a split break: text, pills and the emergency target stay above it.
+    /// The halves open once the panel appears and close when "Welcome back" shows.
+    @ViewBuilder private var background: some View {
+        let a = model.appearance
+        if case .split = a.background {
+            SplitScreenView(still: still, open: appeared && !model.welcomeBack, reduceMotion: reduceMotion) {
+                BackgroundView(a.background, screen: screen, dim: a.dim, blur: a.blur)
+            }
+        } else {
+            BackgroundView(a.background, screen: screen, dim: a.dim, blur: a.blur)
+        }
     }
 
     private func pills(_ buttons: Set<BreakButton>) -> some View {

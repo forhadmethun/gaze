@@ -21,9 +21,14 @@ struct TextureRendererTests {
     }
 
     @Test func textureRenderIsFastEnough() {
-        let t = Date()
-        _ = TextureRenderer.render(.leather(.tan), scale: 2) // the slowest kind
-        #expect(Date().timeIntervalSince(t) < 1.0)
+        // Uncached, at scale 2: the slowest kind must stay under the limit.
+        let times = (TextureKind.gallery + [.leather(.tan)]).map { k in
+            let t = Date()
+            _ = TextureRenderer.render(k, scale: 2)
+            return (k, Date().timeIntervalSince(t))
+        }
+        let slowest = times.max { $0.1 < $1.1 }!
+        #expect(slowest.1 < 1.0, "\(slowest.0) took \(slowest.1) s")
     }
 
     @Test func tilesWrapSeamlessly() {

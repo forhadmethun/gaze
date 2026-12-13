@@ -122,7 +122,8 @@ public struct BackgroundView: View {
 
     /// The first render of a tile is slow (cold leather, scale 2): it runs off the main thread, the flat base colour shows meanwhile.
     private func loadTile() async {
-        guard let kind = textureKind else { tile = nil; return }
+        tile = nil // never the old texture under a new one
+        guard let kind = textureKind else { return }
         let scale = textureScale
         let rendered = await Task.detached(priority: .userInitiated) { TextureRenderer.tile(kind, scale: scale) }.value
         guard !Task.isCancelled else { return }

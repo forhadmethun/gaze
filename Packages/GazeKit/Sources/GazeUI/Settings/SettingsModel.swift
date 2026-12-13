@@ -26,6 +26,11 @@ public struct SettingsActions {
     /// Calendar access was denied or restricted while Calendar Smart Pause is on.
     public var calendarPermissionNeeded: () -> Bool = { false }
     public var openCalendarSettings: () -> Void = {}
+    /// Screen Recording for the split break. `screenRecordingGranted` never prompts; `requestScreenRecording` is the
+    /// only call in the app that may (the Allow button), and returns whether access is granted now.
+    public var screenRecordingGranted: () -> Bool = { false }
+    public var requestScreenRecording: () -> Bool = { false }
+    public var openScreenRecordingSettings: () -> Void = {}
     public var statsSnapshot: () -> StatsSnapshot = { StatsSnapshot() }
     /// Erases every stored stat, on disk and in memory.
     public var deleteAllStats: () -> Void = {}

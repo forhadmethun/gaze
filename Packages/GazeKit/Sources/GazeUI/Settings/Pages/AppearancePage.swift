@@ -5,6 +5,8 @@ import SwiftUI
 /// Backgrounds, dim and blur, then the break messages, quotes, ideas and heads-up lines.
 struct AppearancePage: View {
     @Bindable var model: SettingsModel
+    @State private var screenRecording = false
+    @State private var askedScreenRecording = false
 
     private var choices: [(name: String, choice: BackgroundChoice)] {
         GradientPreset.allCases.map { ($0.rawValue.capitalized, .gradient($0)) }
@@ -34,6 +36,7 @@ struct AppearancePage: View {
                 case .split(let k):
                     texturePicker
                     if case .leather(let c) = k { leatherPicker(c, split: true) }
+                    screenRecordingRow
                 default: EmptyView()
                 }
                 HStack {
@@ -112,7 +115,31 @@ struct AppearancePage: View {
         }
     }
 
-    /// The Screen Recording row arrives with the split break (Task 3).
+    /// Without Screen Recording the split break shows only its texture. Re-checked each second while shown.
+    private var screenRecordingRow: some View {
+        VStack(alignment: .leading, spacing: Tokens.space[1]) {
+            LabeledContent("Screen Recording", value: screenRecording ? "Allowed" : "Not allowed")
+            if !screenRecording {
+                Text("Without it, the split break shows only the texture.").font(.caption).foregroundStyle(.secondary)
+                if askedScreenRecording {
+                    Button("Open Privacy Settings", action: model.actions.openScreenRecordingSettings)
+                    Text("Quit and reopen Gaze after allowing.").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Button("Allow Screen Recording…") {
+                        screenRecording = model.actions.requestScreenRecording()
+                        askedScreenRecording = true // the system asks only once; after that, only Settings can grant it
+                    }
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                screenRecording = model.actions.screenRecordingGranted()
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
     private var texturePicker: some View {
         Picker("Texture", selection: Binding(get: { currentTexture }, set: { model.settings.appearance.background = .split($0) })) {
             ForEach(TextureKind.gallery.map { $0.isLeather ? .leather(leatherColor) : $0 }, id: \.self) { Text($0.title).tag($0) }

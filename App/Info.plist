@@ -39,6 +39,8 @@
 	<false/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Gaze checks your calendar so it doesn't start a break during a meeting. Event details stay on your Mac.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Gaze uses a still of your screen for the split-the-screen break. It never leaves your Mac.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Gaze reads the current website domain only if you turn on website stats.</string>
 </dict>
