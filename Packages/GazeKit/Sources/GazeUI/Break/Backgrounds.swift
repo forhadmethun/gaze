@@ -8,8 +8,8 @@ extension BackgroundChoice {
 
     /// Settles a choice that must be the same on every screen for one break: a folder becomes one random image
     /// (picked once, here), or the slate fallback if the folder is unreadable or has no images.
-    /// shortcut: lists the folder on the main thread; fine for a local folder, move off-thread if network folders matter.
-    public func resolvedForBreak() -> BackgroundChoice {
+    /// Does file I/O: call off the main thread.
+    nonisolated public func resolvedForBreak() -> BackgroundChoice {
         guard case .folder(let dir) = self else { return self }
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []
         let images = files.filter { Self.imageExtensions.contains($0.pathExtension.lowercased()) }
@@ -66,11 +66,12 @@ public struct BackgroundView: View {
 
     public var body: some View {
         ZStack {
-            content
+            content.transition(.opacity)
             Color.black.opacity(dim)
         }
         .background(WindowOcclusion(occluded: $occluded))
         .clipped()
+        .animation(.easeOut(duration: 0.6), value: image != nil) // fade the photo in over the fallback
         .task(id: choice) { await loadImageIfNeeded() }
     }
 
@@ -116,28 +117,31 @@ public struct BackgroundView: View {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                      kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceShouldCacheImmediately: true, // decode here, off the main thread
                                      kCGImageSourceThumbnailMaxPixelSize: maxPixel]
         return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
     }
 
     /// Wallpaper only counts if it is a real image file (dynamic and aerial wallpapers are not): else the fallback shows.
-    private func sourceURL() -> URL? {
-        switch choice {
-        case .image(let u): return u
-        case .folder: return choice.resolvedForBreak().imageURL
-        case .wallpaper:
-            guard let screen, let u = NSWorkspace.shared.desktopImageURL(for: screen),
-                  BackgroundChoice.imageExtensions.contains(u.pathExtension.lowercased()) else { return nil }
-            return u
-        default: return nil
-        }
+    private func wallpaperURL() -> URL? {
+        guard let screen, let u = NSWorkspace.shared.desktopImageURL(for: screen),
+              BackgroundChoice.imageExtensions.contains(u.pathExtension.lowercased()) else { return nil }
+        return u
     }
 
     private func loadImageIfNeeded() async {
         image = nil
-        guard let url = sourceURL() else { return }
-        let px = thumbnail ? 480 : 2880
-        let loaded = await Task.detached(priority: .userInitiated) { Self.loadImage(url, maxPixel: px) }.value
+        let px = thumbnail ? 480 : 2880, choice = choice
+        // The wallpaper lookup needs the screen (main actor); the folder listing and decode run off-main.
+        let wallpaper = choice == .wallpaper ? wallpaperURL() : nil
+        let loaded = await Task.detached(priority: .userInitiated) { () -> CGImage? in
+            let url: URL? = switch choice {
+            case .image(let u): u
+            case .folder: choice.resolvedForBreak().imageURL
+            default: wallpaper
+            }
+            return url.flatMap { Self.loadImage($0, maxPixel: px) }
+        }.value
         guard !Task.isCancelled else { return }
         image = loaded
     }
