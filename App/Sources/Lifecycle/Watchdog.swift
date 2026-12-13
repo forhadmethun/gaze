@@ -5,7 +5,7 @@ import os
 /// Measured with `SuspendingClock`, so system sleep never counts. Lives for the whole process.
 final class Watchdog: @unchecked Sendable { // state guarded by `lock`
     private static let hangLimit: Duration = .seconds(6)
-    private let lock = NSLock()
+    private let lock = NSCondition() // signalled when an overlay is shown; the thread sleeps on it otherwise
     private var shownAt: SuspendingClock.Instant?
     private var maxLifetime: Duration = .zero
     private var lastBeat = SuspendingClock.now
@@ -13,6 +13,7 @@ final class Watchdog: @unchecked Sendable { // state guarded by `lock`
     init() {
         let thread = Thread { [self] in
             while true {
+                lock.withLock { while shownAt == nil { lock.wait() } } // no wake-ups while no overlay is up
                 Thread.sleep(forTimeInterval: 0.5)
                 check()
             }
@@ -31,6 +32,7 @@ final class Watchdog: @unchecked Sendable { // state guarded by `lock`
             shownAt = .now
             lastBeat = .now
             self.maxLifetime = .seconds(maxLifetime)
+            lock.signal()
         }
     }
 
