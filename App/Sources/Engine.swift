@@ -17,19 +17,22 @@ import os
     private var napGuard: NSObjectProtocol?
 
     #if DEBUG
-    /// Debug menu: work 30 s, break 10 s, kept in memory only. Never compiled into Release.
+    /// Debug menu: work 30 s, break 10 s, toast 10 s ahead, kept in memory only. Never compiled into Release.
     var shortTimers = false {
         didSet {
             var s = settings
-            if shortTimers { s.workInterval = 30; s.shortBreak = 10 }
+            if shortTimers { s.workInterval = 30; s.shortBreak = 10; s.warnLead = 10 }
             run(scheduler.apply(settings: s, at: input(), unclamped: shortTimers))
         }
     }
 
     /// The interval the ring is measured against.
     var workInterval: TimeInterval { shortTimers ? 30 : settings.workInterval }
+    /// What the toast ring is measured against.
+    var warnLead: TimeInterval { shortTimers ? 10 : settings.warnLead }
     #else
     var workInterval: TimeInterval { settings.workInterval }
+    var warnLead: TimeInterval { settings.warnLead }
     #endif
 
     /// Monotonic seconds from a fixed reference. ContinuousClock keeps counting through sleep, which away accounting needs.

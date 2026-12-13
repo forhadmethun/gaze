@@ -24,6 +24,7 @@ import os
         #if DEBUG
         case ("debug", "/break"): engine.send(.customBreak(number("seconds") ?? 10, .demo)) // demo range 5…60 s
         case ("debug", "/hang"): hang(seconds: number("seconds") ?? 10)
+        case ("debug", "/short"): engine.shortTimers = query.first { $0.name == "on" }?.value != "0" // same as the Debug menu toggle
         #endif
         default: log.error("unknown url command \(url.absoluteString, privacy: .public)")
         }

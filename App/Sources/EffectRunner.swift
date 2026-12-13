@@ -1,16 +1,27 @@
+import AppKit
 import GazeCore
 import GazeUI
 import os
 
-/// Maps effects to the UI. Toast, cursor pill and sounds arrive in Task 12; until then they are logged.
+/// Maps effects to the UI. Sounds arrive in Task 18; until then they are logged.
 @MainActor final class EffectRunner {
     private let log = Logger(category: "effects")
     private let panels: BreakPanelController
+    private let toast = ToastPanelController()
+    private let cursor = CursorPillController()
+    private var toastFullUntil: TimeInterval? // mono end of the 10 s card
+    private var toastAutoHidden = false // the card timed out in this warning: quiet until T−15
+    private var toastsShown = 0
+    private var overtime: (minutes: Int, until: TimeInterval)?
     weak var engine: Engine?
     /// Called after every run, effects or not: the menu-bar countdown changes each second.
     var onRun: (() -> Void)?
 
-    init(panels: BreakPanelController) { self.panels = panels }
+    init(panels: BreakPanelController) {
+        self.panels = panels
+        toast.model.onStartNow = { [weak self] in self?.engine?.send(.startBreakNow) }
+        toast.model.onSnooze = { [weak self] s in self?.engine?.send(.snooze(s)) }
+    }
 
     func run(_ effects: [Effect]) {
         for effect in effects where effect != .persist { // Engine saves on .persist
@@ -18,12 +29,49 @@ import os
             case .startBreak(let info): panels.show(info, model: model(info))
             case .updateBreak(let info): panels.update(info)
             case .endBreak(let outcome): panels.hide(after: outcome)
-            default: break
+            case .showToast(let kind, let n): showToast(kind, secondsLeft: n)
+            case .hideToast: toastFullUntil = nil; toastAutoHidden = false
+            case .hideCountdown: toastAutoHidden = false // back to warning without a new card: show the compact pill
+            case .overtimeNudge(let m): overtime = (m, Engine.mono() + 8)
+            default: break // countdown and hold-off are drawn from the final state below, so a hide+show batch never flickers
             }
             if case .updateBreak = effect { continue } // once a second: too chatty to log
             log.info("effect \(String(describing: effect), privacy: .public)")
         }
+        updateWarningUI()
         onRun?()
+    }
+
+    private func showToast(_ kind: BreakKind, secondsLeft n: Int) {
+        toastFullUntil = Engine.mono() + 10
+        toastAutoHidden = false
+        // shortcut: default line only; Task 17 passes ContentSettings lines here.
+        toast.model.line = ToastView.line(from: [], index: toastsShown)
+        toastsShown += 1
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: ToastView.announcement(kind: kind, secondsLeft: n),
+                                        .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+
+    /// Toast and cursor pill follow the scheduler state each run, not only effects (a missed showToast still warns).
+    private func updateWarningUI() {
+        guard let engine else { return }
+        let now = Engine.mono(), state = engine.scheduler.state, kind = engine.scheduler.nextBreakKind
+        if let until = toastFullUntil, now >= until { toastFullUntil = nil; toastAutoHidden = true }
+        if let o = overtime, now >= o.until { overtime = nil }
+        let m = toast.model
+        m.mode = ToastMode.derive(state: state, fullShowing: toastFullUntil != nil, autoHidden: toastAutoHidden, overtime: overtime?.minutes)
+        if case .warning(let n) = state { m.secondsLeft = n } else if case .countdown(let n) = state { m.secondsLeft = n }
+        m.kind = kind
+        m.warnLead = engine.warnLead
+        m.snoozeOptions = engine.settings.snoozeOptions
+        m.canSnooze = engine.scheduler.snoozesRemaining > 0
+        toast.refresh()
+        switch state {
+        case .countdown(let n): cursor.show(kind: kind, count: n)
+        case .holdingOff: cursor.show(kind: kind, count: nil)
+        default: cursor.hide()
+        }
     }
 
     /// Emergency exits never depend on the scheduler agreeing: the panels go regardless.

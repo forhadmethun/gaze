@@ -17,7 +17,7 @@ import GazeCore
         for (title, cs) in commands { force.addItem(ClosureMenuItem(title) { cs.forEach(engine.send) }) }
         force.addItem(ClosureMenuItem("Paused", submenu: StatusItemController.pauseMenu(engine)))
         menu.addItem(ClosureMenuItem("Force state", submenu: force))
-        let short = ClosureMenuItem("Short timers (work 30 s, break 10 s)") { engine.shortTimers.toggle() }
+        let short = ClosureMenuItem("Short timers (work 30 s, break 10 s, toast 10 s)") { engine.shortTimers.toggle() }
         short.state = engine.shortTimers ? .on : .off
         menu.addItem(short)
         menu.addItem(ClosureMenuItem("Hang main thread 10 s") { URLCommandHandler.hang(seconds: 10) })

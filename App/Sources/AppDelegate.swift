@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let panels = BreakPanelController(watchdog: watchdog)
         let runner = EffectRunner(panels: panels)
         let engine = Engine(settings: SettingsStore(directory: Paths.support), state: StateStore(directory: Paths.support),
-                            hub: SignalHub(signals: [IdleSignal(), AwayEventSignal()]), runner: runner) // mic/camera/video arrive in Tasks 13, 14
+                            hub: SignalHub(signals: [IdleSignal(), AwayEventSignal(), HoldOffSignal()]), runner: runner) // mic/camera/video arrive in Tasks 13, 14
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine
         let statusItem = StatusItemController(engine: engine, openSettings: { [weak self] in self?.showSettings() })

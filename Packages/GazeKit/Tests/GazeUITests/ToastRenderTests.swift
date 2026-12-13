@@ -1,0 +1,63 @@
+import CoreGraphics
+import GazeCore
+@testable import GazeUI
+import SwiftUI
+import Testing
+
+@MainActor struct ToastRenderTests {
+    @Test(arguments: [ToastMode.full, .compact, .overtime(minutes: 10)], [ColorScheme.light, .dark])
+    func rendersToast(mode: ToastMode, scheme: ColorScheme) {
+        let model = ToastModel()
+        model.mode = mode
+        model.secondsLeft = 40
+        model.snoozeOptions = [60, 300, 900]
+        let renderer = ImageRenderer(content: ToastView(model: model).environment(\.colorScheme, scheme))
+        #expect(renderer.nsImage != nil)
+    }
+
+    @Test(arguments: [3, nil] as [Int?], [ColorScheme.light, .dark])
+    func rendersCursorPill(count: Int?, scheme: ColorScheme) {
+        let model = CursorPillModel()
+        model.count = count
+        let renderer = ImageRenderer(content: CursorPillView(model: model).environment(\.colorScheme, scheme))
+        #expect(renderer.nsImage != nil)
+    }
+
+    @Test func modeFollowsSchedulerState() {
+        // Not in a warning: hidden, or the overtime pill.
+        #expect(ToastMode.derive(state: .working, fullShowing: true, autoHidden: false, overtime: nil) == .hidden)
+        #expect(ToastMode.derive(state: .deferred([]), fullShowing: false, autoHidden: false, overtime: 10) == .overtime(minutes: 10))
+        // The 10 s card, then nothing until T−15, then the compact pill.
+        #expect(ToastMode.derive(state: .warning(secondsLeft: 55), fullShowing: true, autoHidden: false, overtime: nil) == .full)
+        #expect(ToastMode.derive(state: .warning(secondsLeft: 40), fullShowing: false, autoHidden: true, overtime: nil) == .hidden)
+        #expect(ToastMode.derive(state: .warning(secondsLeft: 15), fullShowing: false, autoHidden: true, overtime: nil) == .compact)
+        #expect(ToastMode.derive(state: .countdown(3), fullShowing: false, autoHidden: true, overtime: nil) == .compact)
+        // A warning with no card shown (countdown back to warning, or a hang): compact pill at once.
+        #expect(ToastMode.derive(state: .warning(secondsLeft: 40), fullShowing: false, autoHidden: false, overtime: nil) == .compact)
+        // Warning wins over a pending overtime pill.
+        #expect(ToastMode.derive(state: .warning(secondsLeft: 15), fullShowing: false, autoHidden: false, overtime: 10) == .compact)
+    }
+
+    @Test func linesRotate() {
+        #expect(ToastView.line(from: [], index: 3) == ToastView.defaultLine)
+        #expect(ToastView.line(from: ["a", "b"], index: 0) == "a")
+        #expect(ToastView.line(from: ["a", "b"], index: 3) == "b")
+    }
+
+    @Test func labels() {
+        #expect([60.0, 300, 900].map(ToastView.snoozeLabel) == ["+1m", "+5m", "+15m"])
+        #expect(ToastView.overtimeText(minutes: 10) == "You've been going 10 min past your break")
+        #expect(ToastView.announcement(kind: .short, secondsLeft: 60) == "Short break in 60 seconds")
+        #expect(ToastView.announcement(kind: .long, secondsLeft: 1) == "Long break in 1 second")
+    }
+
+    @Test func pillSitsBottomRightOfPointerAndStaysOnScreen() {
+        let screen = CGRect(x: 0, y: 0, width: 1000, height: 800), size = CGSize(width: 120, height: 30)
+        #expect(CursorPillView.origin(mouse: CGPoint(x: 500, y: 400), size: size, screen: screen) == CGPoint(x: 524, y: 346))
+        // Right and bottom edges.
+        #expect(CursorPillView.origin(mouse: CGPoint(x: 990, y: 10), size: size, screen: screen) == CGPoint(x: 880, y: 0))
+        // A second screen to the left, with negative coordinates.
+        let left = CGRect(x: -1000, y: 0, width: 1000, height: 800)
+        #expect(CursorPillView.origin(mouse: CGPoint(x: -10, y: 790), size: size, screen: left) == CGPoint(x: -120, y: 736))
+    }
+}

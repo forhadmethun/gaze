@@ -49,3 +49,16 @@ Debug build, Short timers off, work 20 min.
 - [ ] Close the lid for 2 min, then open it and press a key. The break is credited (sleep is not counted as work).
 - [ ] Start the screensaver, then dismiss it. Away is credited the same way.
 - [ ] Fast-user-switch away and back. Away is credited.
+
+## Task 12: toast, cursor countdown, hold-off (owner)
+
+Run `make run`, then `open -g "gaze-dev://debug/short?on=1"` (or ⌥-click, Debug, Short timers: work 30 s, break 10 s, toast 10 s).
+Automated already (see task-12 report): toast and pill windows appear at `.statusBar` level in the right places, TextEdit stays frontmost through toast, countdown and break, the compact pill returns at T−15 with default timers.
+- [ ] Type in TextEdit while the toast shows. Keystrokes keep going to TextEdit.
+- [ ] The toast looks right in light and dark: ring with seconds, "Short break soon", the line, Start now, Snooze ▾ with +1m/+5m/+15m.
+- [ ] Start now starts the break. Snooze +1m moves the menu-bar time by 1 min.
+- [ ] The cursor pill counts 5…1 next to the pointer with the digit morph and follows the pointer.
+- [ ] Keep typing through T=0. The pill shows "Finishing up…" and the break starts 2 s after you stop.
+- [ ] Put Safari in fullscreen. The toast and pill show over it.
+- [ ] With VoiceOver on, the toast announces "Short break in 10 seconds".
+- [ ] Overtime pill: keep a fullscreen app frontmost past the due by 10 min (default soft cap is 30 min). An amber pill "You've been going 10 min past your break" shows for 8 s.
