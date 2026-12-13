@@ -18,7 +18,7 @@ import os
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
         ]
         // Unretained: the app keeps this object for its whole lifetime.
-        InstallEventHandler(GetApplicationEventTarget(), { _, event, me in
+        let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, me in
             guard let me, let event else { return noErr }
             let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             let key = Unmanaged<EmergencyHotKey>.fromOpaque(me).takeUnretainedValue()
@@ -27,7 +27,10 @@ import os
         }, 2, &specs, Unmanaged.passUnretained(self).toOpaque(), &handler)
         let status = RegisterEventHotKey(UInt32(kVK_Escape), UInt32(controlKey | optionKey | cmdKey),
                                          EventHotKeyID(signature: OSType(0x47415A45), id: 1), GetApplicationEventTarget(), 0, &hotKey)
-        if status != noErr { Logger(category: "safety").error("RegisterEventHotKey failed: \(status, privacy: .public)") }
+        if installed != noErr || status != noErr {
+            // The other two exits (long-press, URL) still work, but this must be loud.
+            Logger(category: "safety").fault("emergency hot key unavailable: InstallEventHandler \(installed, privacy: .public), RegisterEventHotKey \(status, privacy: .public)")
+        }
     }
 
     func unregister() {

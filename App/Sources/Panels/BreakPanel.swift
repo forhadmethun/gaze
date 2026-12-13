@@ -22,11 +22,13 @@ final class BreakPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 
     override func keyDown(with event: NSEvent) {
-        let buttons = BreakView.visibleButtons(for: model.info) // empty for SkipPolicy.none, so Hardcore ignores both keys
-        switch event.keyCode {
-        case 53: if buttons.contains(.skip) { model.onSkip() } // ⎋; swallowed otherwise (no beep, no cancelOperation)
-        case 36, 76: if buttons.contains(.endEarly) { model.onEndEarly() } // ⏎, keypad enter
-        default: super.keyDown(with: event)
+        let mods = event.modifierFlags.intersection([.shift, .control, .option, .command])
+        guard let key = BreakView.KeyAction(keyCode: event.keyCode, hasModifiers: !mods.isEmpty) else { return super.keyDown(with: event) }
+        // Hardcore (.none) has no buttons, so both keys are swallowed: no beep, no cancelOperation.
+        switch BreakView.action(for: key, info: model.info) {
+        case .skip: model.onSkip()
+        case .endEarly: model.onEndEarly()
+        default: break
         }
     }
 }

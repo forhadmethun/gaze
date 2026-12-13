@@ -24,6 +24,41 @@ public struct BreakView: View {
         return set
     }
 
+    /// Only a break that ran its course (or was ended early) says "Welcome back".
+    public static func showsWelcomeBack(after outcome: BreakOutcome) -> Bool {
+        switch outcome {
+        case .taken, .endedEarly, .endedByCall(taken: true): true
+        case .skipped, .snoozed, .emergency, .endedByCall(taken: false): false
+        }
+    }
+
+    /// VoiceOver text, e.g. "Break started, 20 seconds".
+    public static func announcement(total: TimeInterval) -> String {
+        let n = Int(total.rounded())
+        guard n >= 60 else { return "Break started, \(n) second\(n == 1 ? "" : "s")" }
+        let m = (n + 30) / 60 // nearest minute
+        return "Break started, \(m) minute\(m == 1 ? "" : "s")"
+    }
+
+    /// Keys the break panel handles. Plain ⎋, ⏎ or keypad Enter only: a modified key is not a break command.
+    public enum KeyAction: Equatable, Sendable {
+        case escape, enter
+        public init?(keyCode: UInt16, hasModifiers: Bool) {
+            guard !hasModifiers else { return nil }
+            switch keyCode {
+            case 53: self = .escape
+            case 36, 76: self = .enter // return, keypad enter
+            default: return nil
+            }
+        }
+    }
+
+    /// The button a key presses, if that button is currently available.
+    public static func action(for key: KeyAction, info: BreakInfo) -> BreakButton? {
+        let wanted: BreakButton = key == .escape ? .skip : .endEarly
+        return visibleButtons(for: info).contains(wanted) ? wanted : nil
+    }
+
     public var body: some View {
         let info = model.info
         let left = Int(max(0, info.remaining).rounded(.up))

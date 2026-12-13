@@ -69,6 +69,12 @@ import os
 
     func send(_ command: Command) { run(scheduler.handle(command, at: input())) }
 
+    /// Every emergency path (hot key, long-press, URL) comes here. Hides the panels even if the scheduler had no break.
+    func emergencyExit() {
+        send(.emergencyExit)
+        runner.forceEmergencyHide()
+    }
+
     /// Clean quit: stop ticking and store the snapshot with `cleanExit = true`.
     func shutDown() {
         timer?.cancel()

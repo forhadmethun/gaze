@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             watchdog.heartbeat()
             statusItem?.refresh()
         }
-        let hotKey = EmergencyHotKey { [weak engine] in engine?.send(.emergencyExit) }
+        let hotKey = EmergencyHotKey { [weak engine] in engine?.emergencyExit() }
         hotKey.register()
         TerminationHandler.install { [weak engine] in engine?.shutDown() }
         engine.start()

@@ -17,7 +17,7 @@ import os
             switch effect {
             case .startBreak(let info): panels.show(info, model: model(info))
             case .updateBreak(let info): panels.update(info)
-            case .endBreak(let outcome): panels.hide(animated: outcome != .emergency)
+            case .endBreak(let outcome): panels.hide(after: outcome)
             default: break
             }
             if case .updateBreak = effect { continue } // once a second: too chatty to log
@@ -26,6 +26,9 @@ import os
         onRun?()
     }
 
+    /// Emergency exits never depend on the scheduler agreeing: the panels go regardless.
+    func forceEmergencyHide() { panels.hide(after: .emergency) }
+
     private func model(_ info: BreakInfo) -> BreakViewModel {
         // shortcut: fixed copy until Task 17 supplies messages and ideas.
         let model = BreakViewModel(info: info, headline: "Rest your eyes", idea: "Let your gaze settle on something far away.",
@@ -33,7 +36,7 @@ import os
         model.onSkip = { [weak self] in self?.engine?.send(.skip) }
         model.onEndEarly = { [weak self] in self?.engine?.send(.endEarly) }
         model.onSnooze = { [weak self] s in self?.engine?.send(.snooze(s)) }
-        model.onEmergency = { [weak self] in self?.engine?.send(.emergencyExit) }
+        model.onEmergency = { [weak self] in self?.engine?.emergencyExit() }
         return model
     }
 }

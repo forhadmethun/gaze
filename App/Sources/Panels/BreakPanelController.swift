@@ -24,19 +24,18 @@ import GazeUI
         self.model = model
         watchdog.overlayShown(maxLifetime: info.total + 60)
         rebuildForScreens()
-        let n = Int(info.total.rounded())
-        let length = n < 60 ? "\(n) seconds" : "\(n / 60) minutes"
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                             userInfo: [.announcement: "Break started, \(length)", .priority: NSAccessibilityPriorityLevel.high.rawValue])
+                             userInfo: [.announcement: BreakView.announcement(total: info.total), .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     func update(_ info: BreakInfo) { model?.info = info }
 
-    /// Animated: "Welcome back" for 2 s, then a 0.4 s fade. Not animated (emergency): gone at once.
-    func hide(animated: Bool) {
-        guard !panels.isEmpty else { return }
+    /// A finished break: "Welcome back" for 2 s, then a 0.4 s fade. Anything else: gone at once. Idempotent.
+    /// Guarded on the model too: a break shown while no screen existed has no panels but must still end.
+    func hide(after outcome: BreakOutcome) {
+        guard model != nil || !panels.isEmpty else { return }
         generation += 1
-        guard animated else { return removePanels() }
+        guard BreakView.showsWelcomeBack(after: outcome), !panels.isEmpty else { return removePanels() }
         let gen = generation
         model?.welcomeBack = true
         Task { @MainActor [weak self] in

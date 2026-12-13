@@ -10,8 +10,8 @@ import os
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func number(_ name: String) -> Double? { query.first { $0.name == name }?.value.flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil } }
         log.info("url \(url.absoluteString, privacy: .public)")
-        switch (url.host() ?? "", url.path()) {
-        case ("emergency", _): engine.send(.emergencyExit)
+        switch ((url.host() ?? "").lowercased(), url.path()) {
+        case ("emergency", _): engine.emergencyExit()
         case ("break", _):
             if let s = number("seconds") { engine.send(.customBreak(s, .url)) } else { engine.send(.startBreakNow) }
         case ("pause", _):
