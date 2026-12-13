@@ -314,3 +314,9 @@ private func decodeSettings(_ json: String) throws -> GazeSettings {
     let back = try JSONDecoder().decode(ReminderSettings.self, from: JSONEncoder().encode(r))
     #expect(back.ripple == false)
 }
+
+/// Guard test: passes before the change too (tolerant decode of a wrong-typed value).
+@Test func rippleWrongTypeFallsBackToTrue() throws {
+    let r = try JSONDecoder().decode(ReminderSettings.self, from: Data(#"{"ripple":"x","resetAfterBreak":false}"#.utf8))
+    #expect(r.ripple == true && r.resetAfterBreak == false)
+}

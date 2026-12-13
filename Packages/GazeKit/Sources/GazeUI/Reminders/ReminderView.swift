@@ -37,7 +37,7 @@ public struct ReminderView: View {
         if #available(macOS 26, *) {
             // One container so a card folding into an orb (and back) morphs.
             GlassEffectContainer(spacing: 12) { stack }
-                .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: reminders.map(\.id) + folded.map(\.id))
+                .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.15), value: reminders.map(\.id) + folded.map(\.id))
         } else {
             stack
         }
@@ -49,12 +49,10 @@ public struct ReminderView: View {
         let icon = Self.iconSize(r.size)
         let titled = r.size != .small && !r.title.isEmpty // small, or no title: the orb alone
         return HStack(spacing: Tokens.space[2]) {
-            RippleOrb(diameter: icon, enabled: ripple) {
-                Image(systemName: Self.symbolName(r.symbol))
-                    .font(.system(size: icon * 0.45, weight: .medium))
-                    .frame(width: icon, height: icon)
-            }
-            .accessibilityHidden(true)
+            Image(systemName: Self.symbolName(r.symbol))
+                .font(.system(size: icon * 0.45, weight: .medium))
+                .frame(width: icon, height: icon)
+                .accessibilityHidden(true)
             if titled {
                 Text(r.title).font(.system(size: r.size == .large ? 20 : 15, weight: .semibold, design: .rounded))
             }
@@ -68,6 +66,7 @@ public struct ReminderView: View {
         }
         .padding(.trailing, titled ? Tokens.space[3] : (r.stayUntilTicked ? Tokens.space[1] : 0))
         .glassSurface(radius: icon / 2, morph: morph(r))
+        .modifier(RippleOnAppear(diameter: icon, enabled: ripple)) // outside the glass: the pop scales the surface
         .accessibilityElement(children: .contain)
         .accessibilityLabel(r.title.isEmpty ? "Reminder" : r.title)
     }
@@ -83,16 +82,12 @@ public struct ReminderView: View {
 }
 
 /// Plays the ripple once when it appears: a card showing up, or an orb expanding into one.
-private struct RippleOrb<Content: View>: View {
+private struct RippleOnAppear: ViewModifier {
     let diameter: CGFloat
     let enabled: Bool
-    @ViewBuilder let content: Content
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var trigger = 0
 
-    var body: some View {
-        content
-            .modifier(RippleEffect(trigger: enabled ? trigger : 0, diameter: diameter, reduceMotion: reduceMotion))
-            .onAppear { trigger += 1 }
+    func body(content: Content) -> some View {
+        content.ripple(trigger: trigger, diameter: diameter).onAppear { if enabled { trigger += 1 } }
     }
 }
