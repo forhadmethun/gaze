@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotKey.register()
         TerminationHandler.install { [weak engine] in SettingsWindowController.shared.flush(); engine?.shutDown() }
         engine.start()
+LoginItem.sync(engine)
         statusItem.refresh()
         self.engine = engine
         self.statusItem = statusItem

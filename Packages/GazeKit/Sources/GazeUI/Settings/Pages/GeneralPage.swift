@@ -3,17 +3,14 @@ import SwiftUI
 
 struct GeneralPage: View {
     @Bindable var model: SettingsModel
+    @State private var loginRow: LoginItemRow = .toggle(on: false)
+    @State private var loginError: String?
     private static let dayLetters = ["S", "M", "T", "W", "T", "F", "S"]
     private static let dayNames = Calendar.current.weekdaySymbols
 
     var body: some View {
         Form {
-            Section {
-                Toggle("Launch at login", isOn: Binding(get: { model.settings.launchAtLogin }, set: {
-                    model.settings.launchAtLogin = $0
-                    model.actions.setLaunchAtLogin($0)
-                }))
-            }
+            Section { launchAtLogin }
             Section("Menu bar") {
                 Picker("Style", selection: $model.settings.menuBarStyle) {
                     Text("Icon").tag(MenuBarStyle.icon)
@@ -67,6 +64,43 @@ struct GeneralPage: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    @ViewBuilder private var launchAtLogin: some View {
+        let disabled: String? = if case .unavailable(let note) = loginRow { note } else { nil }
+        Toggle(isOn: Binding(get: { model.settings.launchAtLogin }, set: { setLogin($0) })) {
+            Text("Launch at login")
+            if let disabled { Text(disabled) }
+        }
+        .disabled(disabled != nil || loginRow == .needsApproval)
+        .onAppear { refreshLogin() }
+        if loginRow == .needsApproval {
+            HStack {
+                Text("Approve Gaze in Login Items")
+                Spacer()
+                Button("Open Login Items") { model.actions.openLoginItemsSettings() }
+            }
+        }
+        if let loginError { Text(loginError).font(.caption).foregroundStyle(.red) }
+    }
+
+    /// The system decides: on failure the toggle stays as it was and the error shows in the row.
+    private func setLogin(_ on: Bool) {
+        do {
+            try model.actions.setLaunchAtLogin(on)
+            loginError = nil
+        } catch {
+            loginError = error.localizedDescription
+        }
+        refreshLogin()
+    }
+
+    private func refreshLogin() {
+        loginRow = model.actions.loginItemRow()
+        switch loginRow {
+        case .toggle(let on): model.settings.launchAtLogin = on
+        case .needsApproval, .unavailable: break
+        }
     }
 
     private static let customTag = "\u{0}file"

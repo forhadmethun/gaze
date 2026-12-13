@@ -3,6 +3,7 @@ import GazeCore
 import GazeSignals
 import GazeUI
 import os
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -17,6 +18,7 @@ import UniformTypeIdentifiers
     /// The user asked for Settings, so activating is allowed here (never for a break).
     func show() {
         guard let engine else { return }
+        LoginItem.sync(engine) // the system may have changed it since launch
         let model = model ?? SettingsModel(settings: engine.settings, actions: actions())
         self.model = model
         if window?.isVisible != true {
@@ -52,8 +54,9 @@ import UniformTypeIdentifiers
 
     private func actions() -> SettingsActions {
         var a = SettingsActions { [weak self] in self?.engine?.update(settings: $0) }
-        // Task 19: replace with SMAppService.mainApp register/unregister (the setting itself is already saved).
-        a.setLaunchAtLogin = { _ in }
+        a.setLaunchAtLogin = { try LoginItem.setEnabled($0) }
+        a.loginItemRow = { LoginItem.row }
+        a.openLoginItemsSettings = { SMAppService.openSystemSettingsLoginItems() }
         a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
         a.chooseApps = { [weak self] in self?.chooseApps() ?? [] }
         a.chooseImage = { Self.choose(files: true) }

@@ -134,3 +134,16 @@ Automated already: sound settings round trip with non-default values; volume cla
 - [ ] Move or delete the chosen file: the event is silent, the app keeps running.
 - [ ] Volume slider: 0 is silent, 1 is clearly louder than 0.6.
 - [ ] Add a blank row in My messages or Heads-up lines: it stays after the 300 ms save; breaks and toasts never show an empty line.
+
+## Task 19: Launch at login (owner)
+
+Not run by the agent: these change system state.
+
+- [ ] Debug build: General shows "Launch at login" disabled with "Available in the installed app".
+- [ ] `make release` (builds and copies to /Applications), then open `/Applications/Gaze.app`.
+- [ ] Enable the toggle. System Settings > General > Login Items lists Gaze. If it shows "Approve Gaze in Login Items", the button opens that pane; approve and reopen Settings: toggle is on.
+- [ ] Log out and back in: Gaze starts, with state restored or credited as away.
+- [ ] Disable the toggle: Gaze keeps running (a LaunchAgent would be killed). Quit Gaze: it does not relaunch.
+- [ ] Toggle off in System Settings, reopen Gaze Settings: toggle shows off.
+- [ ] A copy outside /Applications shows "Move Gaze to Applications to launch at login", toggle disabled.
+- [ ] Debug and Release run side by side, each with its own `~/Library/Application Support/<bundle id>/`.

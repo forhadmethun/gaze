@@ -6,7 +6,11 @@ import SwiftUI
 public struct SettingsActions {
     /// Saves and applies validated settings (spec §9: every change saves debounced 300 ms).
     public var commit: (GazeSettings) -> Void
-    public var setLaunchAtLogin: (Bool) -> Void = { _ in }
+    /// Registers or unregisters the login item; throws if the system refuses.
+    public var setLaunchAtLogin: (Bool) throws -> Void = { _ in }
+    /// The system's current login-item state (read each time the General page appears).
+    public var loginItemRow: () -> LoginItemRow = { .toggle(on: false) }
+    public var openLoginItemsSettings: () -> Void = {}
     public var previewBreak: () -> Void = {}
     /// Bundle ids of apps the user picked, or empty if cancelled.
     public var chooseApps: () -> [String] = { [] }
