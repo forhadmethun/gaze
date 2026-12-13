@@ -41,7 +41,7 @@
 | Reduce Motion: cross-fade from the still to the texture | Release | |
 | Without permission: the break shows the texture, no prompt appears | Release | |
 | "Allow Screen Recording…" prompts once and the row updates; after denial "Open Privacy Settings" shows and "Quit and reopen Gaze after allowing" | Release | |
-| macOS 15+ may show its periodic "continue to allow" screen-access alert after split breaks: acceptable | Release | |
+| macOS 15+ may show its periodic "continue to allow" Screen Recording alert at a split break start: acceptable | Release | |
 | System Settings › Privacy › Screen Recording: no unexpected entry (an agent ran `screencapture` once during Task 3) | Release | |
 
 ## Textures
@@ -59,7 +59,7 @@
 | Long only: a long break locks, a short one does not | Release | |
 | All: short and long breaks lock | Release | |
 | On the first real lock-on-break run: locking happens once and the display does not also sleep (SACLockScreenImmediate's return type is unverified) | Release | |
-| The break continues and ends normally while locked; a password is needed afterwards | Release | |
+| The break continues and ends normally while locked; unlocking may need your password afterwards | Release | |
 | No lock for custom, planned, URL, intent or demo breaks, or a break restored at launch | Release | |
 
 ## Away note and lock-screen widget

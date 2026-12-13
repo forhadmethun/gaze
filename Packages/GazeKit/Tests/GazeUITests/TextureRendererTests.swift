@@ -4,7 +4,7 @@ import GazeCore
 @testable import GazeUI
 import Testing
 
-struct TextureRendererTests {
+@Suite(.serialized) struct TextureRendererTests { // the eviction test must not evict another test's tile
     nonisolated static func bytes(_ i: CGImage) -> Data { i.dataProvider?.data as Data? ?? Data() }
 
     @Test func textureTileIsDeterministicAndSized() {
@@ -12,6 +12,16 @@ struct TextureRendererTests {
         let a = TextureRenderer.tile(.linen, scale: 2)
         #expect(a.width == 1024 && a.height == 1024)
         #expect(TextureRenderer.tile(.linen, scale: 2) === a) // second call is the cached image
+    }
+
+    @Test func cacheKeepsAtMostThreeTiles() {
+        for s in 1...6 { _ = TextureRenderer.tile(.linen, scale: CGFloat(s) / 16) }
+        #expect(TextureRenderer.cache.withLock { $0.count } <= 3)
+    }
+
+    @Test func thumbnailTileIsSmall() {
+        let t = TextureRenderer.tile(.leather(.tan), scale: 2, points: TextureRenderer.thumbnailPoints)
+        #expect(t.width == 256 && t.height == 256)
     }
 
     @Test func textureKindsDiffer() {

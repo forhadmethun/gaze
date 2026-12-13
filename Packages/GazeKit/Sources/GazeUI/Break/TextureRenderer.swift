@@ -6,15 +6,28 @@ import Synchronization
 /// Procedural, seamless 512 pt textures drawn on the CPU (no Metal toolchain here). Fixed seeds: same bytes every run.
 /// Low-frequency effects (leather shading, metal sheen) are not in the tile: `BackgroundView` lays them over the screen.
 public enum TextureRenderer {
-    static let tilePoints = 512
-    static let cache = Mutex<[String: CGImage]>([:])
+    public static let tilePoints = 512
+    /// Gallery thumbnails: the top-left corner of the pattern, at full detail.
+    public static let thumbnailPoints = 128
+    /// Least recently used first. A 2x full tile is 4 MB: keep only a few.
+    static let cache = Mutex<[(key: String, image: CGImage)]>([])
+    static let cacheLimit = 3
 
-    /// Cached tile of `512 * scale` pixels square.
-    public static func tile(_ kind: TextureKind, scale: CGFloat) -> CGImage {
-        let key = "\(kind)@\(scale)"
-        if let hit = cache.withLock({ $0[key] }) { return hit }
-        let img = render(kind, scale: scale)
-        cache.withLock { $0[key] = img }
+    /// Cached tile of `points * scale` pixels square.
+    public static func tile(_ kind: TextureKind, scale: CGFloat, points: Int = tilePoints) -> CGImage {
+        let key = "\(kind)@\(scale)/\(points)"
+        let hit = cache.withLock { c -> CGImage? in
+            guard let i = c.firstIndex(where: { $0.key == key }) else { return nil }
+            let e = c.remove(at: i); c.append(e)
+            return e.image
+        }
+        if let hit { return hit }
+        let img = render(kind, scale: scale, points: points)
+        cache.withLock { c in
+            c.removeAll { $0.key == key }
+            c.append((key, img))
+            c.removeFirst(max(0, c.count - cacheLimit))
+        }
         return img
     }
 
@@ -34,8 +47,8 @@ public enum TextureRenderer {
         return (Double(c.0) / 255, Double(c.1) / 255, Double(c.2) / 255)
     }
 
-    @_optimize(speed) static func render(_ kind: TextureKind, scale: CGFloat) -> CGImage {
-        let px = Int((CGFloat(tilePoints) * scale).rounded()), inv = 1 / Float(scale)
+    @_optimize(speed) static func render(_ kind: TextureKind, scale: CGFloat, points: Int = tilePoints) -> CGImage {
+        let px = Int((CGFloat(points) * scale).rounded()), inv = 1 / Float(scale)
         let painter = Painter(kind)
         var buf = [UInt8](repeating: 255, count: px * px * 4)
         painter.pts.withUnsafeBufferPointer { pts in buf.withUnsafeMutableBufferPointer { b in
@@ -48,11 +61,10 @@ public enum TextureRenderer {
                 }
             }
         } }
-        let ctx = buf.withUnsafeMutableBytes {
+        return buf.withUnsafeMutableBytes { // makeImage copies the bytes while the pointer is still valid
             CGContext(data: $0.baseAddress, width: px, height: px, bitsPerComponent: 8, bytesPerRow: px * 4,
-                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
         }
-        return ctx.makeImage()!
     }
 
     /// Per-kind lookup tables built once from the kind's fixed seed, then a pure per-pixel colour function.
@@ -69,7 +81,7 @@ public enum TextureRenderer {
             switch kind {
             case .linen: // a random brightness per thread
                 rows = (0..<256).map { _ in 0.86 + 0.14 * rng.nextFloat() }; cols = (0..<256).map { _ in 0.86 + 0.14 * rng.nextFloat() }
-                        case .leather: pts = (0..<Self.cells * Self.cells * 3).map { _ in rng.nextFloat() }
+            case .leather: pts = (0..<Self.cells * Self.cells * 3).map { _ in rng.nextFloat() }
             default: break
             }
         }

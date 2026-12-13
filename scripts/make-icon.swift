@@ -1,5 +1,4 @@
 // Generates the Gaze app icon. Usage: swift scripts/make-icon.swift App/Resources/Assets.xcassets/AppIcon.appiconset
-import AppKit
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers

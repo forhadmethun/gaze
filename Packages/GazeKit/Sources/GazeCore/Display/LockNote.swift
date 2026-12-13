@@ -9,6 +9,12 @@ public struct LockNote: Sendable {
 
     public init() {}
 
+    /// True when this tick's last lock-type event ends the lock: an unlock, or coming back to this session
+    /// (fast user switching, or an unlock event that never arrived).
+    public static func unlocks(_ events: [AwayEvent]) -> Bool {
+        events.last { [.lock, .unlock, .sessionActive].contains($0.kind) }.map { $0.kind != .lock } ?? false
+    }
+
     public mutating func screenLocked() { locked = true }
 
     public mutating func breakEnded(_ outcome: BreakOutcome) {

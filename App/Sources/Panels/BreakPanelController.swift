@@ -63,10 +63,12 @@ import os
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(2))
             guard let self, gen == generation else { return }
-            await NSAnimationContext.runAnimationGroup { ctx in // returns when the fade completes
+            NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = 0.4
                 for p in panels { p.animator().alphaValue = 0 }
-            }
+            }, completionHandler: nil)
+            // A fixed deadline, so the panels go even if the fade's completion never fires. Removal is idempotent.
+            try? await Task.sleep(for: .seconds(0.5))
             if gen == generation { removePanels() }
         }
     }

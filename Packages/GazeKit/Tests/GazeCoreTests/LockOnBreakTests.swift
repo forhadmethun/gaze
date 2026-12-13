@@ -54,6 +54,24 @@ private func lockFollowsStart(_ fx: [Effect]) -> Bool {
         #expect(locks(long) == 1)
     }
 
+    @Test func scheduledLongBreakLocksWithAll() {
+        var h = Harness(settings: settings(.all, long: true))
+        h.advance(1200); h.advance(20) // the short break
+        let long = h.advance(1200)
+        #expect(long.contains { if case .startBreak(let b) = $0 { b.kind == .long } else { false } })
+        #expect(locks(long) == 1)
+    }
+
+    @Test func holdOffExpiryNeverLocks() {
+        // The cap ran out while the user was still typing: the break starts, the Mac stays unlocked.
+        var h = Harness(settings: settings(.all)); h.advance(1199)
+        let typing = Activity(holdOff: true)
+        #expect(h.advance(1, typing).contains(.showHoldOff))
+        let started = h.advance(60, typing)
+        #expect(started.contains { if case .startBreak = $0 { true } else { false } })
+        #expect(locks(started) == 0)
+    }
+
     @Test func offNeverLocks() {
         var h = Harness(settings: settings(.off, long: true))
         #expect(locks(h.advance(1200 + 20 + 1200 + 120)) == 0)

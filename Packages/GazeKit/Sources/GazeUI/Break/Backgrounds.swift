@@ -98,7 +98,9 @@ public struct BackgroundView: View {
         return GeometryReader { geo in
             let r = max(geo.size.width, geo.size.height)
             ZStack {
-                if let tile { Image(decorative: tile, scale: textureScale).resizable(resizingMode: .tile) } else {
+                if let tile, thumbnail { // a small corner of the pattern, not a seamless tile: fill, never repeat
+                    Color.clear.overlay { Image(decorative: tile, scale: textureScale).resizable().scaledToFill() }.clipped()
+                } else if let tile { Image(decorative: tile, scale: textureScale).resizable(resizingMode: .tile) } else {
                     let c = TextureRenderer.baseColor(k)
                     Color(red: c.r, green: c.g, blue: c.b)
                 }
@@ -118,14 +120,15 @@ public struct BackgroundView: View {
     private var textureKind: TextureKind? {
         switch choice { case .texture(let k), .split(let k): k; default: nil }
     }
-    private var textureKey: String { textureKind.map { "\($0)@\(textureScale)" } ?? "" }
+    private var texturePoints: Int { thumbnail ? TextureRenderer.thumbnailPoints : TextureRenderer.tilePoints }
+    private var textureKey: String { textureKind.map { "\($0)@\(textureScale)/\(texturePoints)" } ?? "" }
 
     /// The first render of a tile is slow (cold leather, scale 2): it runs off the main thread, the flat base colour shows meanwhile.
     private func loadTile() async {
         tile = nil // never the old texture under a new one
         guard let kind = textureKind else { return }
-        let scale = textureScale
-        let rendered = await Task.detached(priority: .userInitiated) { TextureRenderer.tile(kind, scale: scale) }.value
+        let scale = textureScale, points = texturePoints
+        let rendered = await Task.detached(priority: .userInitiated) { TextureRenderer.tile(kind, scale: scale, points: points) }.value
         guard !Task.isCancelled else { return }
         tile = rendered
     }

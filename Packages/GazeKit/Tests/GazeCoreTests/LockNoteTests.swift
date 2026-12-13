@@ -38,6 +38,20 @@ struct LockNoteTests {
     }
 }
 
+struct LockNoteUnlockTests {
+    private func events(_ kinds: [AwayEvent.Kind]) -> [AwayEvent] { kinds.map { AwayEvent(kind: $0, mono: 0) } }
+
+    @Test func sessionActiveEndsTheLock() {
+        // Fast user switching, or an unlock event that never arrived: back in this session means unlocked.
+        #expect(LockNote.unlocks(events([.sessionActive])))
+        #expect(LockNote.unlocks(events([.lock, .unlock])))
+        #expect(LockNote.unlocks(events([.lock, .sessionActive])))
+        #expect(!LockNote.unlocks(events([.unlock, .lock])))
+        #expect(!LockNote.unlocks(events([.sessionActive, .lock])))
+        #expect(!LockNote.unlocks(events([.didWake])))
+    }
+}
+
 struct LockNoteStateTests {
     @Test func finishedWhileLockedIsTakenOnly() {
         var n = LockNote()

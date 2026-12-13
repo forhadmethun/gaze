@@ -193,7 +193,7 @@ import os
         if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
         // The last lock/unlock event wins: an unlock then lock in one tick leaves the Mac locked.
-        if activity.events.last(where: { $0.kind == .lock || $0.kind == .unlock })?.kind == .unlock { screenUnlocked() }
+        if LockNote.unlocks(activity.events) { screenUnlocked() }
         updateLockWidget()
         tickStats()
         tickReminders(activity) // after the effects: a break that just ended has already hidden its panel
@@ -250,6 +250,7 @@ import os
     func previewReminder(_ r: Reminder) {
         var rs = ReminderSettings()
         rs.custom = [r]
+        rs.ripple = settings.reminders.ripple
         showReminder(ReminderAppearance(ids: [r.id], sound: r.sound == .none ? nil : r.sound), settings: rs, respectMute: false)
     }
 
