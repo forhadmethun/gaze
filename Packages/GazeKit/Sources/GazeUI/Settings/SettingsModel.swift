@@ -42,6 +42,8 @@ public struct SettingsActions {
     public var previewReminder: (Reminder) -> Void = { _ in }
     /// Runs a hook now with a sample breakStart event (the Test button).
     public var testHook: (Hook) -> Void = { _ in }
+    /// Asks for a folder, installs the command-line tool and returns the result text; nil if cancelled.
+    public var installCLI: () async -> String? = { nil }
     public var systemSounds: () -> [String] = { SoundPolicy.cachedSystemSoundNames }
     public var exportSettings: () -> Void = {}
     public var importSettings: () -> Void = {}
