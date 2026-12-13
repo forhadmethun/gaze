@@ -36,11 +36,14 @@ public struct ContentSettings: Codable, Equatable, Sendable {
     public var myMessages: [String]
     public var useQuotes: Bool
     public var useIdeas: Bool
-    public var mode: PickMode
+    public var mode: PickMode // short, custom and planned breaks
+    public var longMode: PickMode = .random
     public var toastLines: [String]
     public var disabledQuotes: Set<Int> = []
     public var disabledIdeas: Set<Int> = []
     public static let `default` = ContentSettings()
+
+    public func mode(for kind: BreakKind) -> PickMode { kind == .long ? longMode : mode }
 
     public init(myMessages: [String] = [], useQuotes: Bool = true, useIdeas: Bool = true, mode: PickMode = .random,
                 toastLines: [String] = ["Almost time. Your eyes will thank you."]) {
@@ -48,7 +51,7 @@ public struct ContentSettings: Codable, Equatable, Sendable {
         self.mode = mode; self.toastLines = toastLines
     }
 
-    private enum CodingKeys: String, CodingKey { case myMessages, useQuotes, useIdeas, mode, toastLines, disabledQuotes, disabledIdeas }
+    private enum CodingKeys: String, CodingKey { case myMessages, useQuotes, useIdeas, mode, longMode, toastLines, disabledQuotes, disabledIdeas }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = ContentSettings()
@@ -56,6 +59,7 @@ public struct ContentSettings: Codable, Equatable, Sendable {
         useQuotes = try c.decodeIfPresent(Bool.self, forKey: .useQuotes) ?? d.useQuotes
         useIdeas = try c.decodeIfPresent(Bool.self, forKey: .useIdeas) ?? d.useIdeas
         mode = (try? c.decodeIfPresent(PickMode.self, forKey: .mode)) ?? d.mode
+        longMode = (try? c.decodeIfPresent(PickMode.self, forKey: .longMode)) ?? d.longMode
         toastLines = try c.decodeIfPresent([String].self, forKey: .toastLines) ?? d.toastLines
         disabledQuotes = try c.decodeIfPresent(Set<Int>.self, forKey: .disabledQuotes) ?? d.disabledQuotes
         disabledIdeas = try c.decodeIfPresent(Set<Int>.self, forKey: .disabledIdeas) ?? d.disabledIdeas
@@ -188,8 +192,15 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.warnLead = min(max(warnLead, 15), 300, s.workInterval) // work is ≥ 60, so this stays ≥ 15
         s.appearance.dim = min(max(appearance.dim, 0), 0.8)
         s.appearance.blur = min(max(appearance.blur, 0), 60)
+        s.content.myMessages = Self.uniqueNonEmpty(content.myMessages)
+        s.content.toastLines = Self.uniqueNonEmpty(content.toastLines)
         if s.officeHours.enabled && s.officeHours.days.isEmpty { s.officeHours.days = OfficeHours.default.days }
         return s
+    }
+
+    private static func uniqueNonEmpty(_ items: [String]) -> [String] {
+        var seen = Set<String>()
+        return items.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && seen.insert($0).inserted }
     }
 
     // A new key must also be written in `encode(to:)`; `everyFieldSurvivesEncodeDecode` catches a missed one.

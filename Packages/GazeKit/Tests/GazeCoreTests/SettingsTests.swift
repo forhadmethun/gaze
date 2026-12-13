@@ -114,7 +114,7 @@ import Testing
     s.showOnAllDisplays = false; s.launchAtLogin = true; s.onboardingDone = true
     s.appearance.background = .folder(URL(filePath: "/tmp/pics")); s.appearance.dim = 0.5; s.appearance.blur = 10
     s.content = ContentSettings(myMessages: ["m"], useQuotes: false, useIdeas: false, mode: .sequential, toastLines: ["t"])
-    s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]
+    s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]; s.content.longMode = .sequential
     // Every stored property above differs from the default (sounds has no fields yet).
     for (x, y) in [(Mirror(reflecting: s), Mirror(reflecting: GazeSettings())), (Mirror(reflecting: s.content), Mirror(reflecting: ContentSettings()))] {
         for (a, b) in zip(x.children, y.children) where a.label != "sounds" {

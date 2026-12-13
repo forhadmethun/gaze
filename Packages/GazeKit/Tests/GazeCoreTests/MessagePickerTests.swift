@@ -106,3 +106,41 @@ import Testing
         #expect(i == Idea(text: "t", symbol: "eye", long: false))
     }
 }
+
+@Suite struct MessagePickerFollowUpTests {
+    @Test func eachBreakKindUsesItsOwnMode() {
+        var p = MessagePicker(); var rng = SeededRNG(7)
+        var c = ContentSettings(myMessages: ["a", "b", "c", "d", "e", "f"], useQuotes: false, useIdeas: false, mode: .random)
+        c.longMode = .sequential
+        #expect(p.next(kind: .long, content: c, rng: &rng).headline == "a")
+        #expect(p.next(kind: .long, content: c, rng: &rng).headline == "b")
+        c.mode = .sequential; c.longMode = .random
+        #expect(p.next(kind: .short, content: c, rng: &rng).headline == "c")
+    }
+
+    @Test func randomNeverRepeatsAcrossPassBoundary() {
+        for seed in UInt64(1)...200 {
+            var p = MessagePicker(); var rng = SeededRNG(seed)
+            let c = ContentSettings(myMessages: ["a", "b", "c"], useQuotes: false, useIdeas: true)
+            var last: (String, String?) = ("", nil)
+            for _ in 0..<12 {
+                let r = p.next(kind: .short, content: c, rng: &rng)
+                #expect(r.headline != last.0 && r.idea?.text != last.1)
+                last = (r.headline, r.idea?.text)
+            }
+        }
+        // A one-item pool still repeats (nothing else to show).
+        var p = MessagePicker(); var rng = SeededRNG(1)
+        let one = ContentSettings(myMessages: ["only"], useQuotes: false, useIdeas: false)
+        #expect(p.next(kind: .short, content: one, rng: &rng).headline == "only")
+        #expect(p.next(kind: .short, content: one, rng: &rng).headline == "only")
+    }
+
+    @Test func validatedDedupesMessagesAndToastLines() {
+        var s = GazeSettings()
+        s.content.myMessages = ["a", "", "b", "a", "  ", "b", "c"]
+        s.content.toastLines = ["x", "x", "", "y"]
+        #expect(s.validated().content.myMessages == ["a", "b", "c"])
+        #expect(s.validated().content.toastLines == ["x", "y"])
+    }
+}

@@ -5,6 +5,9 @@ public struct MessagePicker: Codable, Equatable, Sendable {
     /// Items shown in the current pass, keyed by text, so editing a pool never shifts or breaks what counts as used.
     var usedHeadlines: Set<String> = []
     var usedIdeas: Set<String> = []
+    /// The last pick per pool, kept out of the first pick of a new pass so nothing shows twice in a row.
+    var lastHeadline: String?
+    var lastIdea: String?
 
     public static let fallbackHeadline = "Look away from the screen."
 
@@ -20,8 +23,9 @@ public struct MessagePicker: Codable, Equatable, Sendable {
         // Forget items that left the pools, so the used sets stay bounded.
         usedHeadlines.formIntersection(headlines)
         usedIdeas.formIntersection(ideas.map(\.text))
-        let headline = Self.pick(headlines, used: &usedHeadlines, mode: content.mode, rng: &rng) ?? Self.fallbackHeadline
-        let ideaText = Self.pick(ideaPool.map(\.text), used: &usedIdeas, mode: content.mode, rng: &rng)
+        let mode = content.mode(for: kind)
+        let headline = Self.pick(headlines, used: &usedHeadlines, last: &lastHeadline, mode: mode, rng: &rng) ?? Self.fallbackHeadline
+        let ideaText = Self.pick(ideaPool.map(\.text), used: &usedIdeas, last: &lastIdea, mode: mode, rng: &rng)
         return (headline, ideaText.flatMap { t in ideaPool.first { $0.text == t } })
     }
 
@@ -29,12 +33,18 @@ public struct MessagePicker: Codable, Equatable, Sendable {
         items.enumerated().filter { !disabled.contains($0.offset) }.map(\.element)
     }
 
-    private static func pick(_ pool: [String], used: inout Set<String>, mode: PickMode, rng: inout some RandomNumberGenerator) -> String? {
+    private static func pick(_ pool: [String], used: inout Set<String>, last: inout String?, mode: PickMode,
+                             rng: inout some RandomNumberGenerator) -> String? {
         guard !pool.isEmpty else { return nil }
         var fresh = pool.filter { !used.contains($0) }
-        if fresh.isEmpty { used.subtract(pool); fresh = pool } // pass complete: start a new one
+        if fresh.isEmpty { // pass complete: start a new one, without repeating the previous pick back to back
+            used.subtract(pool)
+            fresh = pool.filter { $0 != last }
+            if fresh.isEmpty { fresh = pool }
+        }
         let item = mode == .sequential ? fresh[0] : fresh.randomElement(using: &rng)!
         used.insert(item)
+        last = item
         return item
     }
 }

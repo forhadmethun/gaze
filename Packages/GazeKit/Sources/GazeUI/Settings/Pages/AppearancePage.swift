@@ -31,10 +31,8 @@ struct AppearancePage: View {
                 Slider(value: $model.settings.appearance.blur, in: 0...60) { Text("Blur") }
             }
             Section("Messages") {
-                Picker("Order", selection: $model.settings.content.mode) {
-                    Text("Random").tag(PickMode.random)
-                    Text("In order").tag(PickMode.sequential)
-                }
+                orderPicker("Short breaks", $model.settings.content.mode)
+                orderPicker("Long breaks", $model.settings.content.longMode)
                 Toggle("Include quotes", isOn: $model.settings.content.useQuotes)
                 Toggle("Show break ideas", isOn: $model.settings.content.useIdeas)
                 Text("Nothing repeats until every enabled item has been shown.").font(.caption).foregroundStyle(.secondary)
@@ -65,6 +63,13 @@ struct AppearancePage: View {
                              placeholder: "A line for the heads-up toast")
         }
         .formStyle(.grouped)
+    }
+
+    private func orderPicker(_ title: String, _ mode: Binding<PickMode>) -> some View {
+        Picker(title, selection: mode) {
+            Text("Random").tag(PickMode.random)
+            Text("In order").tag(PickMode.sequential)
+        }
     }
 
     private func count(_ total: Int, _ key: KeyPath<ContentSettings, Set<Int>>) -> String {
