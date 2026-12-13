@@ -30,3 +30,10 @@ public enum ScreenPin: Codable, Hashable, Sendable {
     case active
     case pinned(id: String, name: String)
 }
+
+/// Built-in synthesised sounds, rendered by `SoundSynth`.
+public enum SynthSound: String, Codable, CaseIterable, Sendable {
+    case chime, bloom, pebble, bell, gong
+
+    public var title: String { rawValue.capitalized }
+}

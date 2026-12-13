@@ -151,12 +151,17 @@ struct SoundRow: View {
     @Binding var choice: SoundChoice
     let model: SettingsModel
     private static let customTag = "\u{0}file"
+    private static let synthPrefix = "\u{0}synth:"
 
     var body: some View {
         let tag = Binding<String>(get: {
-            switch choice { case .none: ""; case .system(let n): n; case .file: Self.customTag }
+            switch choice { case .none: ""; case .system(let n): n; case .file: Self.customTag; case .synth(let s): Self.synthPrefix + s.rawValue }
         }, set: {
             if $0 == Self.customTag { return } // "Custom file" is shown, never stored as a system name
+            if $0.hasPrefix(Self.synthPrefix) {
+                if let s = SynthSound(rawValue: String($0.dropFirst(Self.synthPrefix.count))) { choice = .synth(s) }
+                return
+            }
             choice = $0.isEmpty ? .none : .system($0)
         })
         var names = model.actions.systemSounds()
@@ -164,7 +169,8 @@ struct SoundRow: View {
         return HStack {
             Picker(title, selection: tag) {
                 Text("None").tag("")
-                ForEach(names, id: \.self) { Text($0).tag($0) }
+                Section("Gaze") { ForEach(SynthSound.allCases, id: \.self) { Text($0.title).tag(Self.synthPrefix + $0.rawValue) } }
+                Section("System") { ForEach(names, id: \.self) { Text($0).tag($0) } }
                 if case .file(let u) = choice { Text(u.lastPathComponent).tag(Self.customTag) }
             }
             Button("Choose file…") { if let u = model.actions.chooseSoundFile() { choice = .file(u) } }

@@ -67,7 +67,7 @@ public struct ContentSettings: Codable, Equatable, Sendable {
     }
 }
 
-public enum SoundChoice: Codable, Equatable, Sendable { case none, system(String), file(URL) }
+public enum SoundChoice: Codable, Equatable, Sendable { case none, system(String), file(URL), synth(SynthSound) }
 
 public struct SoundSettings: Codable, Equatable, Sendable {
     public var headsUp: SoundChoice = .system("Tink")
