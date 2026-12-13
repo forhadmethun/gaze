@@ -260,7 +260,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.reminders.blink.interval = Self.clampedInterval(reminders.blink.interval)
         s.reminders.custom = s.reminders.custom.map { var r = $0; r.interval = Self.clampedInterval(r.interval); return r }
         s.stats.retentionDays = min(max(stats.retentionDays, 30), 3650)
-        s.plannedBreaks = plannedBreaks.map { var b = $0; b.duration = min(max(b.duration, 60), 7200); b.days = b.days.filter { (1...7).contains($0) }; return b }
+        s.plannedBreaks = plannedBreaks.map { var b = $0; b.duration = b.duration.isFinite ? min(max(b.duration, 60), 7200) : 60; b.days = b.days.filter { (1...7).contains($0) }; return b }
         // The later of two overlapping enabled breaks (array order) loses.
         for i in s.plannedBreaks.indices where s.plannedBreaks[i].enabled {
             if s.plannedBreaks[..<i].contains(where: { $0.enabled && $0.overlaps(s.plannedBreaks[i]) }) { s.plannedBreaks[i].enabled = false }
@@ -343,7 +343,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? d.launchAtLogin
         onboardingDone = try c.decodeIfPresent(Bool.self, forKey: .onboardingDone) ?? d.onboardingDone
         reminders = try c.decodeIfPresent(ReminderSettings.self, forKey: .reminders) ?? d.reminders
-        plannedBreaks = try c.decodeIfPresent([PlannedBreak].self, forKey: .plannedBreaks) ?? d.plannedBreaks
+        plannedBreaks = try c.tolerantArray(PlannedBreak.self, forKey: .plannedBreaks) ?? d.plannedBreaks
         stats = try c.decodeIfPresent(StatsSettings.self, forKey: .stats) ?? d.stats
         automation = try c.decodeIfPresent(AutomationSettings.self, forKey: .automation) ?? d.automation
     }

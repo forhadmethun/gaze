@@ -266,3 +266,29 @@ import Testing
     #expect(!SoundPolicy.isMuted(state: .deferred([.planned(name: "Lunch")]), activity: Activity(), presenting: false))
     #expect(SoundPolicy.isMuted(state: .deferred([.planned(name: "Lunch"), .presenting]), activity: Activity(), presenting: false))
 }
+
+private func decodeSettings(_ json: String) throws -> GazeSettings {
+    try JSONDecoder().decode(GazeSettings.self, from: Data(json.utf8))
+}
+
+@Test func unknownHotKeyActionIsDroppedNotFatal() throws {
+    let s = try decodeSettings(#"{"automation":{"hotKeys":{"startBreak":{"keyCode":1,"modifiers":256},"launchRockets":{"keyCode":2,"modifiers":256},"snooze":"bad"}}}"#)
+    #expect(s.automation.hotKeys == [.startBreak: KeyChord(keyCode: 1, modifiers: 256)])
+}
+
+@Test func badHookElementIsDropped() throws {
+    let s = try decodeSettings(#"{"automation":{"hooks":[{"trigger":"breakEnd","action":{"shell":{"_0":"x"}}},"junk",7]}}"#)
+    #expect(s.automation.hooks.count == 1 && s.automation.hooks[0].trigger == .breakEnd)
+}
+
+@Test func badPlannedBreakAndReminderElementsAreDropped() throws {
+    let s = try decodeSettings(#"{"plannedBreaks":[{"name":"A"},"junk"],"reminders":{"custom":[{"title":"W"},5]}}"#)
+    #expect(s.plannedBreaks.map(\.name) == ["A"])
+    #expect(s.reminders.custom.map(\.title) == ["W"])
+}
+
+@Test func nonFiniteDurationClamps() {
+    var s = GazeSettings()
+    s.plannedBreaks = [PlannedBreak(duration: .nan), PlannedBreak(duration: .infinity, days: [3])]
+    #expect(s.validated().plannedBreaks.map(\.duration) == [60, 60])
+}

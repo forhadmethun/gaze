@@ -1,5 +1,17 @@
 import Foundation
 
+/// Decodes to nil instead of throwing, so one bad element can't void the whole file.
+private struct Failable<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+}
+
+extension KeyedDecodingContainer {
+    func tolerantArray<T: Decodable>(_ type: T.Type, forKey key: Key) throws -> [T]? {
+        try decodeIfPresent([Failable<T>].self, forKey: key)?.compactMap(\.value)
+    }
+}
+
 public enum ReminderSize: String, Codable, CaseIterable, Sendable { case small, medium, large }
 
 public struct Reminder: Codable, Equatable, Identifiable, Sendable {
@@ -56,7 +68,7 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
         let d = ReminderSettings()
         posture = try c.decodeIfPresent(Reminder.self, forKey: .posture) ?? d.posture
         blink = try c.decodeIfPresent(Reminder.self, forKey: .blink) ?? d.blink
-        custom = try c.decodeIfPresent([Reminder].self, forKey: .custom) ?? d.custom
+        custom = try c.tolerantArray(Reminder.self, forKey: .custom) ?? d.custom
         resetAfterBreak = try c.decodeIfPresent(Bool.self, forKey: .resetAfterBreak) ?? d.resetAfterBreak
     }
 }
@@ -178,7 +190,12 @@ public struct AutomationSettings: Codable, Equatable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = AutomationSettings()
-        hooks = try c.decodeIfPresent([Hook].self, forKey: .hooks) ?? d.hooks
-        hotKeys = try c.decodeIfPresent([HotKeyAction: KeyChord].self, forKey: .hotKeys) ?? d.hotKeys
+        hooks = try c.tolerantArray(Hook.self, forKey: .hooks) ?? d.hooks
+        // Unknown actions (hand edit, newer file) and bad chords are skipped.
+        let raw = try c.decodeIfPresent([String: Failable<KeyChord>].self, forKey: .hotKeys) ?? [:]
+        hotKeys = Dictionary(uniqueKeysWithValues: raw.compactMap { k, v in
+            guard let a = HotKeyAction(rawValue: k), let chord = v.value else { return nil }
+            return (a, chord)
+        })
     }
 }
