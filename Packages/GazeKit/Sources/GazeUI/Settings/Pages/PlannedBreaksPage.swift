@@ -53,6 +53,7 @@ private struct PlannedBreakRows: View {
                 TextField("Name", text: $planned.name)
             }
         }
+        .accessibilityLabel("Enabled")
         TextField("Symbol name", text: $planned.symbol)
         DatePicker("Starts", selection: time, displayedComponents: .hourAndMinute)
         Stepper(value: minutes($planned.duration), in: 1...120) { Text("Lasts \(Int(planned.duration / 60)) min") }
@@ -64,7 +65,7 @@ private struct PlannedBreakRows: View {
                 Toggle(Self.symbols[d - 1], isOn: Binding(get: { planned.days.contains(d) }, set: {
                     if $0 { planned.days.insert(d) } else { planned.days.remove(d) }
                 }))
-                .toggleStyle(.button).accessibilityLabel(Calendar.autoupdatingCurrent.weekdaySymbols[d - 1])
+                .toggleStyle(.button).frame(minWidth: 28, minHeight: 28).accessibilityLabel(Calendar.autoupdatingCurrent.weekdaySymbols[d - 1])
             }
         }
         HStack {

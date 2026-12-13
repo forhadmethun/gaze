@@ -62,6 +62,14 @@ struct SchedulerPlannedTests {
         #expect(e.contains(.showCountdown(1, .planned)))
     }
 
+    @Test func commandBreakDuringHeadsUpDropsPlannedWarningAtOnce() {
+        var h = Harness(settings: settings()); _ = h.advance(1740) // planned heads-up running
+        #expect(h.scheduler.plannedWarning != nil)
+        _ = h.send(.startBreakNow)
+        #expect(h.scheduler.plannedWarning == nil)
+        #expect(h.scheduler.warningKind != .planned)
+    }
+
     @Test func hardcoreStillSkippable() throws {
         var h = Harness(settings: settings { $0.difficulty = .hardcore })
         let info = try #require(starts(h.advance(1801), .planned).first)

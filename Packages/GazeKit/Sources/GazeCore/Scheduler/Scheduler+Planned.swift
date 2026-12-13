@@ -41,7 +41,7 @@ extension Scheduler {
     public var warningKind: BreakKind { plannedWarning == nil ? nextBreakKind : .planned }
 
     public var plannedWarning: (id: UUID, secondsLeft: Int, countdown: Bool, holdingOff: Bool)? {
-        guard let run = plannedRun else { return nil }
+        guard let run = plannedRun, !isOnBreak else { return nil } // a command-started break shows before the next tick clears the phase
         switch run.phase {
         case .headsUp(let n): return (run.occurrence.plan.id, n, Double(n) <= settings.countdownLead, false)
         case .holdingOff: return (run.occurrence.plan.id, 0, false, true)

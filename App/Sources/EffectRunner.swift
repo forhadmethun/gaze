@@ -24,13 +24,11 @@ import os
 
     init(panels: BreakPanelController) {
         self.panels = panels
-        // While the warning is a planned one, the toast's buttons act on that planned break.
+        // While the warning is a planned one, Start now starts that planned break.
         toast.model.onStartNow = { [weak self] in
             if let id = self?.engine?.scheduler.plannedWarning?.id { self?.engine?.send(.plannedStart(id)) } else { self?.engine?.send(.startBreakNow) }
         }
-        toast.model.onSnooze = { [weak self] s in
-            if let id = self?.engine?.scheduler.plannedWarning?.id { self?.engine?.send(.plannedSnooze(id)) } else { self?.engine?.send(.snooze(s)) }
-        }
+        toast.model.onSnooze = { [weak self] s in self?.engine?.send(.snooze(s)) } // hidden during a planned heads-up (canSnooze)
         toast.model.onPromptStart = { [weak self] in self?.engine?.send(.plannedStart($0)) }
         toast.model.onPromptSnooze = { [weak self] in self?.engine?.send(.plannedSnooze($0)) }
         toast.model.onPromptSkip = { [weak self] in self?.engine?.send(.plannedSkipToday($0)) }
