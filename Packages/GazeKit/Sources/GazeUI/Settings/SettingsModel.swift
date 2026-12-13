@@ -2,6 +2,15 @@ import GazeCore
 import Observation
 import SwiftUI
 
+/// What the Stats page shows, read fresh every few seconds.
+public struct StatsSnapshot {
+    public var days: [(key: String, stats: DayStats)] = []
+    public var todayScore: Int?
+    public var ongoing: Session?
+    public var appNames: [String: String] = [:]
+    public init() {}
+}
+
 /// What the Settings pages ask the app to do. The app target fills these in; previews and tests use the defaults.
 public struct SettingsActions {
     /// Saves and applies validated settings (spec §9: every change saves debounced 300 ms).
@@ -14,6 +23,9 @@ public struct SettingsActions {
     /// Browsers whose Automation permission was refused on the last poll.
     public var websitePermissionNeeded: () -> Set<String> = { [] }
     public var openAutomationSettings: () -> Void = {}
+    public var statsSnapshot: () -> StatsSnapshot = { StatsSnapshot() }
+    /// Erases every stored stat, on disk and in memory.
+    public var deleteAllStats: () -> Void = {}
     public var previewBreak: () -> Void = {}
     /// Bundle ids of apps the user picked, or empty if cancelled.
     public var chooseApps: () -> [String] = { [] }

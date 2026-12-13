@@ -24,6 +24,15 @@ import os
     var today: DayStats { store.day(dayKey(Date(), calendar: calendar)) }
     var todayScore: Int? { screenScore(today, ongoing: ongoing.flatMap { $0.duration > 0 ? $0 : nil }) }
 
+    /// Today and the 13 days before, oldest first.
+    var recentDays: [(key: String, stats: DayStats)] { store.days(endingAt: Date(), count: 14) }
+
+    /// Clears the in-memory rollups with the files, so the next flush writes nothing old back.
+    func deleteAll() {
+        store.deleteAll()
+        sinceFlush = 0
+    }
+
     /// Events are rare, so the rollups go to disk at once.
     func record(_ event: StatsEvent, at: Date = Date()) {
         guard settings.enabled else { return }

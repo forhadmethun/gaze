@@ -77,6 +77,8 @@ import UniformTypeIdentifiers
         a.openLoginItemsSettings = { SMAppService.openSystemSettingsLoginItems() }
         a.websitePermissionNeeded = { [weak self] in self?.engine?.websites.needsPermission ?? [] }
         a.openAutomationSettings = { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) }
+        a.statsSnapshot = { [weak self] in self?.statsSnapshot() ?? StatsSnapshot() }
+        a.deleteAllStats = { [weak self] in self?.engine?.recorder.deleteAll() }
         a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
         a.showWelcome = { OnboardingWindowController.shared.show() }
         a.resume = { [weak self] in self?.engine?.send(.resume) }
@@ -100,6 +102,19 @@ import UniformTypeIdentifiers
             NSWorkspace.shared.activateFileViewerSelecting([Paths.support.appending(path: "settings.json")])
         }
         return a
+    }
+
+    private func statsSnapshot() -> StatsSnapshot {
+        var s = StatsSnapshot()
+        guard let recorder = engine?.recorder else { return s }
+        s.days = recorder.recentDays
+        s.todayScore = recorder.todayScore
+        s.ongoing = recorder.ongoing.flatMap { $0.duration > 0 ? $0 : nil }
+        let ids = Set(s.days.flatMap { $0.stats.apps.keys })
+        for id in ids {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { s.appNames[id] = FileManager.default.displayName(atPath: url.path) }
+        }
+        return s
     }
 
     private static func choose(files: Bool) -> URL? {

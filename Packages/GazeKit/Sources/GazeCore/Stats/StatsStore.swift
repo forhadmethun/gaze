@@ -50,6 +50,14 @@ public final class StatsStore: @unchecked Sendable {
         }
     }
 
+    /// Forgets everything, in memory and on disk, so a later flush cannot bring it back.
+    public func deleteAll() {
+        rollups = [:]
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? [] {
+            try? FileManager.default.removeItem(at: directory.appending(path: name))
+        }
+    }
+
     public func flush() throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try JSONEncoder().encode(rollups).write(to: rollupURL, options: .atomic)

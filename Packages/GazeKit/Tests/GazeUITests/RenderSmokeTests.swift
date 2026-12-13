@@ -171,3 +171,41 @@ import Testing
         #expect(QuickLookChips.duration(20) == "0m")
     }
 }
+
+@MainActor struct StatsViewRenderTests {
+    private func day(_ key: String, work: TimeInterval = 3600) -> (key: String, stats: DayStats) {
+        var d = DayStats(); d.activeWork = work; d.screenTime = work * 1.2; d.taken = 3; d.skipped = 1; d.natural = 1
+        d.sessions = [Session(duration: 1500, target: 1200), Session(duration: 2400, target: 1200)]
+        d.apps = ["com.apple.Safari": 900, "com.xcode": 1200]; d.sites = ["com.apple.Safari": ["example.com": 600]]
+        return (key, d)
+    }
+    private func renders(_ v: StatsView, _ scheme: ColorScheme) -> Bool {
+        ImageRenderer(content: v.frame(width: 640, height: 900).environment(\.colorScheme, scheme)).nsImage != nil
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func rendersEmptyFullWeekAndScores(scheme: ColorScheme) {
+        #expect(renders(StatsView(days: [("2026-12-13", DayStats())], todayScore: nil, ongoing: nil), scheme))
+        let week = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"].map { day($0) }
+        #expect(renders(StatsView(days: week, todayScore: 84, ongoing: Session(duration: 300, target: 1200), appNames: ["com.xcode": "Xcode"]), scheme))
+    }
+
+    @Test func emptyOnlyWithoutAnyWorkOrSessions() {
+        #expect(StatsView.isEmpty([("2026-12-13", DayStats())], ongoing: nil))
+        #expect(!StatsView.isEmpty([day("2026-12-13")], ongoing: nil))
+        #expect(!StatsView.isEmpty([("2026-12-13", DayStats())], ongoing: Session(duration: 10, target: 1200)))
+    }
+
+    @Test func ringLabelsAndCaption() {
+        #expect(ScoreRing.accessibilityLabel(84) == "Screen Score 84, good")
+        #expect(ScoreRing.accessibilityLabel(60) == "Screen Score 60, fair")
+        #expect(ScoreRing.accessibilityLabel(20) == "Screen Score 20, poor")
+        #expect(ScoreRing.accessibilityLabel(nil) == "Screen Score not yet available. After 30 min of work")
+    }
+
+    @Test func tilesSumTheShownDays() {
+        let t = StatsView.tiles(days: [day("2026-12-12").stats, day("2026-12-13").stats], ongoing: nil)
+        #expect(t.taken == 6 && t.skipped == 2 && t.natural == 2 && t.screenTime == 8640)
+        #expect(t.longest == 2400 && t.median == 1950)
+    }
+}

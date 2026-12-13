@@ -43,7 +43,7 @@ struct QuickLookChipsView: View {
         return h > 0 ? "\(h) \(h == 1 ? "hour" : "hours") \(m % 60) minutes" : "\(m) \(m == 1 ? "minute" : "minutes")"
     }
 
-    private static func color(_ band: ScoreBand) -> Color {
+    static func color(_ band: ScoreBand) -> Color {
         switch band { case .green: .green; case .amber: .orange; case .red: .red }
     }
 
