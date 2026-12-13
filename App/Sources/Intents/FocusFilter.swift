@@ -24,18 +24,13 @@ struct GazeFocusFilter: SetFocusFilterIntent {
 
     @MainActor func perform() async throws -> some IntentResult {
         Logger(category: "intents").info("focus filter mode=\(mode.rawValue, privacy: .public)")
-        UserDefaults.standard.set(mode.rawValue, forKey: Engine.focusFilterModeKey)
-        FocusFilterSignal.shared.pauses = mode == .pause
-        // With the engine down there's nothing to stop or start; the persisted flags carry over to the next launch.
-        guard let engine = IntentBridge.engine else { return .result() }
-        let d = FocusDecision.make(pauses: mode == .pause, stops: mode == .stop, stoppedByFocus: engine.stoppedByFocus)
-        // A Gaze the user had already stopped isn't ours to restart when the Focus ends.
-        engine.stoppedByFocus = d.stoppedByFocus && !(d.command == .stop && engine.scheduler.state == .stopped)
-        switch d.command {
-        case .stop: engine.send(.stop)
-        case .start: engine.send(.start)
-        case nil: break
+        let decision = FocusDecision.Mode(rawValue: mode.rawValue) ?? .noChange
+        // Engine down (cold launch by the Focus): store the mode; AppDelegate applies it once the engine is up.
+        guard let engine = IntentBridge.engine else {
+            UserDefaults.standard.set(decision.rawValue, forKey: Engine.focusFilterModeKey)
+            return .result()
         }
+        engine.applyFocus(decision)
         return .result()
     }
 }

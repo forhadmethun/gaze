@@ -13,16 +13,24 @@ import GazeCore
     }
 }
 
-/// Decision 9 as a pure function: what a Focus Filter `perform()` does to the scheduler.
+/// Decision 9 as a pure function: what a Focus Filter `perform()`, or a launch with a stored Focus, does to Gaze.
 public struct FocusDecision: Equatable, Sendable {
+    public enum Mode: String, Sendable { case noChange, pause, stop }
     public enum Command: Equatable, Sendable { case stop, start }
     public var command: Command?
     public var stoppedByFocus: Bool
+    public var pauses: Bool
 
-    /// `stops` is mode `stop`; no `pauses` and no `stops` means the Focus ended (mode `noChange`).
-    public static func make(pauses: Bool, stops: Bool, stoppedByFocus: Bool) -> FocusDecision {
-        if stops { return .init(command: .stop, stoppedByFocus: true) }
-        if !pauses && stoppedByFocus { return .init(command: .start, stoppedByFocus: false) }
-        return .init(command: nil, stoppedByFocus: stoppedByFocus)
+    /// `noChange` means the Focus ended. The flag survives Focus A (stop) then Focus B (stop), and is never set for a Gaze that was already stopped.
+    public static func make(mode: Mode, stoppedByFocus: Bool, isStopped: Bool) -> FocusDecision {
+        switch mode {
+        case .stop:
+            let stop = !isStopped
+            return .init(command: stop ? .stop : nil, stoppedByFocus: stoppedByFocus || stop, pauses: false)
+        case .pause:
+            return .init(command: nil, stoppedByFocus: stoppedByFocus, pauses: true)
+        case .noChange:
+            return .init(command: stoppedByFocus && isStopped ? .start : nil, stoppedByFocus: false, pauses: false)
+        }
     }
 }

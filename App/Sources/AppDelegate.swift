@@ -49,8 +49,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.refresh()
         self.engine = engine
         IntentBridge.engine = engine
-        // A relaunch during a "pause" Focus keeps pausing; the system may not call the filter again.
-        FocusFilterSignal.shared.pauses = UserDefaults.standard.string(forKey: Engine.focusFilterModeKey) == FocusMode.pause.rawValue
+        // A relaunch, or a launch by the Focus, with a stored Focus: reconcile it the way perform() would.
+        let focus = UserDefaults.standard.string(forKey: Engine.focusFilterModeKey).flatMap(FocusDecision.Mode.init) ?? .noChange
+        engine.applyFocus(focus)
         self.statusItem = statusItem
         self.hotKey = hotKey
         SettingsWindowController.shared.engine = engine

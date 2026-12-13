@@ -3,8 +3,13 @@ import Foundation
 /// The one-line answer of the "Get status" intent.
 public enum StatusLine {
     public static func text(state: SchedulerState, secondsUntilDue: TimeInterval, nextKind: BreakKind, score: Int?) -> String {
+        let name = label(state, secondsUntilDue: secondsUntilDue, nextKind: nextKind), scoreText = "score \(score.map(String.init) ?? "—")"
+        switch state {
+        case .stopped, .paused(until: nil): return "\(name) · \(scoreText)" // no break is coming
+        default: break
+        }
         let minutes = Int((max(0, secondsUntilDue) / 60).rounded(.up))
-        return "\(label(state, secondsUntilDue: secondsUntilDue, nextKind: nextKind)) · next break in \(minutes) min · score \(score.map(String.init) ?? "—")"
+        return "\(name) · next break in \(minutes) min · \(scoreText)"
     }
 
     private static func label(_ state: SchedulerState, secondsUntilDue: TimeInterval, nextKind: BreakKind) -> String {

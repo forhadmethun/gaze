@@ -120,7 +120,29 @@ import os
         #endif
     }
 
-    func send(_ command: Command) { run(scheduler.handle(command, at: input())) }
+    /// Anything but the Focus Filter's own commands (`fromFocus`) that starts or stops Gaze ends the Focus's claim on it.
+    func send(_ command: Command, fromFocus: Bool = false) {
+        if !fromFocus {
+            switch command {
+            case .start, .resume, .stop: stoppedByFocus = false
+            default: break
+            }
+        }
+        run(scheduler.handle(command, at: input()))
+    }
+
+    /// Focus Filter `perform()` and launch both come here: stores the mode, then applies Decision 9.
+    func applyFocus(_ mode: FocusDecision.Mode) {
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.focusFilterModeKey)
+        let d = FocusDecision.make(mode: mode, stoppedByFocus: stoppedByFocus, isStopped: scheduler.state == .stopped)
+        FocusFilterSignal.shared.pauses = d.pauses
+        stoppedByFocus = d.stoppedByFocus
+        switch d.command {
+        case .stop: send(.stop, fromFocus: true)
+        case .start: send(.start, fromFocus: true)
+        case nil: break
+        }
+    }
 
     /// Every emergency path (hot key, long-press, URL) comes here. Hides the panels even if the scheduler had no break.
     func emergencyExit() {
