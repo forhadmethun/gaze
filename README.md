@@ -43,6 +43,8 @@ make release
 |---|---|
 | `make test` | Runs the package tests (`Packages/GazeKit`) |
 | `make run` | Builds and opens the Debug app, **Gaze Dev** |
+| `make dmg` | Builds Release and writes `build/Gaze-3.0.0.dmg` |
+| `make run-lockscreen` | Spike: Debug build with the private lock-screen widget |
 | `make gen` | Regenerates `Gaze.xcodeproj` from `project.yml` |
 
 The Debug app is separate from the installed one: bundle id `dev.gaze.Gaze.debug`, data in `~/Library/Application Support/dev.gaze.Gaze.debug/`, URL scheme `gaze-dev://`. It has a Debug menu with short timers.
@@ -70,6 +72,18 @@ Gaze asks only when you turn the feature on. A denied permission shows a "Needs 
 | Calendar Smart Pause | Calendars (full access) |
 | Hooks using AppleScript or Shortcuts | Whatever the script or Shortcut itself touches |
 | Hot keys, CLI, reminders, stats, screen-share heuristic | None |
+
+## Features added in v3
+
+- **Glass orb reminders with a ripple:** reminders fold into glass orbs (macOS 26; a material fallback on 15) and ripple when they appear or expand. Reduce Motion gives a soft pulse. A pure SwiftUI effect, no Metal.
+- **Split-the-screen break:** the screen splits open over a still of your desktop to reveal a texture. Needs Screen Recording, requested only from an explicit Settings button; without it you get the texture alone.
+- **Textures:** linen, cutting mat, five leathers and brushed metal, generated in code and usable as backgrounds.
+- **Lock Mac on break:** off, long breaks only, or all, for scheduled and manual breaks. Uses a private macOS function, so it may need your password afterwards.
+- **"Break finished while you were away":** a toast after unlock when a break completed while the screen was locked.
+- **Toast screen:** pin toasts and reminders to one display.
+- **Sound pack:** five synthesised sounds (chime, bloom, pebble, bell, gong).
+- **App icon and `.dmg`:** `make dmg` builds Release and writes `build/Gaze-3.0.0.dmg` (self-signed, not notarized).
+- **Lock-screen countdown (spike, off by default):** `make run-lockscreen` builds a Debug app with a private SkyLight countdown pill on the lock screen. Owner-run only; enable with `"lockScreenWidget": true` in `settings.json`. See `docs/superpowers/spikes/2026-12-14-v3-lockscreen-widget.md`.
 
 ## URL commands
 
