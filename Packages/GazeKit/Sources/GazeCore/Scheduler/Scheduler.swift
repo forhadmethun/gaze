@@ -18,6 +18,8 @@ public struct Scheduler: Sendable {
     // Away (rules 1, 2, 13): see Scheduler+Away.swift
     public internal(set) var lastAway: AwayRecord?
     var awayStart: TimeInterval? // mono time the current away began; nil when present
+    /// True while the user is away (reminders stop counting).
+    public var isAway: Bool { awayStart != nil }
     var awayConditions: Set<AwayEvent.Kind> = [] // start events (lock, sleep, ...) not yet ended
     var awayFloor: TimeInterval = -.infinity // away never starts before the last break ended (rule 13)
     var preCredit: (work: TimeInterval, due: TimeInterval, cycle: Int, snoozes: Int)? // for undoLastAway

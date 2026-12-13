@@ -23,6 +23,8 @@ public struct SettingsActions {
     public var chooseSoundFile: () -> URL? = { nil }
     /// Plays a choice at the volume now, muted or not (the preview button).
     public var previewSound: (SoundChoice, Double) -> Void = { _, _ in }
+    /// Shows a reminder on screen now (the Preview button).
+    public var previewReminder: (Reminder) -> Void = { _ in }
     public var systemSounds: () -> [String] = { SoundPolicy.cachedSystemSoundNames }
     public var exportSettings: () -> Void = {}
     public var importSettings: () -> Void = {}

@@ -34,7 +34,7 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// v2 pages: listed, not selectable (owner call, spec §9).
-    var comingInV2: Bool { [.reminders, .plannedBreaks, .automation, .stats].contains(self) }
+    var comingInV2: Bool { [.plannedBreaks, .automation, .stats].contains(self) }
 }
 
 /// The Settings window content: sidebar, the page, and the live preview on the right (spec §9).
@@ -93,7 +93,8 @@ public struct SettingsRootView: View {
         case .smartPause: SmartPausePage(model: model)
         case .appearance: AppearancePage(model: model)
         case .about: AboutPage(model: model)
-        case .reminders, .plannedBreaks, .automation, .stats: EmptyView() // not selectable
+        case .reminders: RemindersPage(model: model)
+        case .plannedBreaks, .automation, .stats: EmptyView() // not selectable
         }
     }
 }
@@ -150,4 +151,34 @@ struct StringListEditor: View {
 
     private func add() { append([draft.trimmingCharacters(in: .whitespaces)]); draft = "" }
     private func append(_ new: [String]) { items += new.filter { !$0.isEmpty && !items.contains($0) } }
+}
+
+/// A sound picker with system sounds, a custom file and a preview button.
+struct SoundRow: View {
+    let title: String
+    @Binding var choice: SoundChoice
+    let model: SettingsModel
+    private static let customTag = "\u{0}file"
+
+    var body: some View {
+        let tag = Binding<String>(get: {
+            switch choice { case .none: ""; case .system(let n): n; case .file: Self.customTag }
+        }, set: {
+            if $0 == Self.customTag { return } // "Custom file" is shown, never stored as a system name
+            choice = $0.isEmpty ? .none : .system($0)
+        })
+        var names = model.actions.systemSounds()
+        if case .system(let n) = choice, !names.contains(n) { names.append(n) } // a hand-edited name stays selectable
+        return HStack {
+            Picker(title, selection: tag) {
+                Text("None").tag("")
+                ForEach(names, id: \.self) { Text($0).tag($0) }
+                if case .file(let u) = choice { Text(u.lastPathComponent).tag(Self.customTag) }
+            }
+            Button("Choose file…") { if let u = model.actions.chooseSoundFile() { choice = .file(u) } }
+            Button { model.actions.previewSound(choice, model.settings.sounds.volume) } label: { Image(systemName: "play.fill") }
+                .accessibilityLabel("Preview \(title) sound")
+                .disabled(choice == .none)
+        }
+    }
 }

@@ -54,9 +54,9 @@ struct GeneralPage: View {
                 }
             }
             Section("Sounds") {
-                soundRow("Heads-up", $model.settings.sounds.headsUp)
-                soundRow("Break starts", $model.settings.sounds.breakStart)
-                soundRow("Break ends", $model.settings.sounds.breakEnd)
+                SoundRow(title: "Heads-up", choice: $model.settings.sounds.headsUp, model: model)
+                SoundRow(title: "Break starts", choice: $model.settings.sounds.breakStart, model: model)
+                SoundRow(title: "Break ends", choice: $model.settings.sounds.breakEnd, model: model)
                 Slider(value: $model.settings.sounds.volume, in: 0...1) { Text("Volume") }
                 Text("Sounds stay off while you're presenting or in a call.").font(.caption).foregroundStyle(.secondary)
             }
@@ -107,30 +107,6 @@ struct GeneralPage: View {
         switch loginRow {
         case .toggle(let on): model.settings.launchAtLogin = on
         case .needsApproval, .unavailable: break
-        }
-    }
-
-    private static let customTag = "\u{0}file"
-
-    private func soundRow(_ title: String, _ choice: Binding<SoundChoice>) -> some View {
-        let tag = Binding<String>(get: {
-            switch choice.wrappedValue { case .none: ""; case .system(let n): n; case .file: Self.customTag }
-        }, set: {
-            if $0 == Self.customTag { return } // "Custom file" is shown, never stored as a system name
-            choice.wrappedValue = $0.isEmpty ? .none : .system($0)
-        })
-        var names = model.actions.systemSounds()
-        if case .system(let n) = choice.wrappedValue, !names.contains(n) { names.append(n) } // a hand-edited name stays selectable
-        return HStack {
-            Picker(title, selection: tag) {
-                Text("None").tag("")
-                ForEach(names, id: \.self) { Text($0).tag($0) }
-                if case .file(let u) = choice.wrappedValue { Text(u.lastPathComponent).tag(Self.customTag) }
-            }
-            Button("Choose file…") { if let u = model.actions.chooseSoundFile() { choice.wrappedValue = .file(u) } }
-            Button { model.actions.previewSound(choice.wrappedValue, model.settings.sounds.volume) } label: { Image(systemName: "play.fill") }
-                .accessibilityLabel("Preview \(title) sound")
-                .disabled(choice.wrappedValue == .none)
         }
     }
 

@@ -9,6 +9,7 @@ import os
     private let panels: BreakPanelController
     private let toast = ToastPanelController()
     private let cursor = CursorPillController()
+    let reminders = ReminderPanelController()
     private var toastFullUntil: TimeInterval? // mono end of the 10 s card
     private var toastAutoHidden = false // the card timed out in this warning: quiet until T−15
     private var toastsShown = 0
@@ -29,9 +30,9 @@ import os
     func run(_ effects: [Effect]) {
         for effect in effects where effect != .persist { // Engine saves on .persist
             switch effect {
-            case .startBreak(let info): breakToken += 1; panels.show(info, model: model(info))
+            case .startBreak(let info): breakToken += 1; reminders.setBreakShowing(true); panels.show(info, model: model(info))
             case .updateBreak(let info): panels.update(info)
-            case .endBreak(let outcome): breakToken += 1; panels.hide(after: outcome)
+            case .endBreak(let outcome): breakToken += 1; panels.hide(after: outcome); reminders.setBreakShowing(false)
             case .showToast(let kind, let n): showToast(kind, secondsLeft: n)
             case .hideToast: toastFullUntil = nil; toastAutoHidden = false
             case .hideCountdown: toastAutoHidden = false // back to warning without a new card: show the compact pill
@@ -81,7 +82,7 @@ import os
     }
 
     /// Emergency exits never depend on the scheduler agreeing: the panels go regardless.
-    func forceEmergencyHide() { breakToken += 1; panels.hide(after: .emergency) }
+    func forceEmergencyHide() { breakToken += 1; panels.hide(after: .emergency); reminders.setBreakShowing(false) }
 
     private func model(_ info: BreakInfo) -> BreakViewModel {
         // One headline and idea per break, shared by every screen.

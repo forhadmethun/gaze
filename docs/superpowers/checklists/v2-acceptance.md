@@ -13,3 +13,13 @@
 | System Settings, Focus, any Focus, Add Filter: lists Gaze | Release `/Applications/Gaze.app`, signed "Gaze Local Signing" | |
 
 If either is missing, v2 still ships the feature; note it as unverified (see `docs/superpowers/spikes/2026-12-13-v2-focus-filter.md`).
+
+## Task 4: Reminders (owner)
+
+| Check | Build | Result |
+|---|---|---|
+| Small, medium and large reminders look right (44 / 56 / 72 pt, title in SF Rounded at large) | Release | |
+| A sticky card folds into a small orb when the next reminder arrives; clicking the orb expands it, its tick dismisses it | Release | |
+| A reminder never appears over a break panel (sticky cards return after the break) | Release | |
+| Reminders are not visible in a QuickTime screen recording | Release | |
+| The card is centred under the menu bar (live run: window was a few pt narrower than the pre-layout size, so centring may be off by about 10 pt) | Release | |

@@ -118,4 +118,38 @@ import Testing
         #expect(OnboardingView.page(0, moving: 1) == 1)
         #expect(OnboardingView.page(3, moving: 1) == 3)
     }
+
+    // MARK: Reminders
+
+    private func reminder(_ size: ReminderSize, title: String = "Sit up straight", sticky: Bool = false) -> Reminder {
+        Reminder(title: title, symbol: "figure.stand", size: size, stayUntilTicked: sticky)
+    }
+
+    private func imageSize(_ view: ReminderView, scheme: ColorScheme = .light) -> CGSize? {
+        ImageRenderer(content: view.environment(\.colorScheme, scheme)).nsImage?.size
+    }
+
+    @Test(arguments: ReminderSize.allCases, [ColorScheme.light, .dark])
+    func rendersReminderCards(size: ReminderSize, scheme: ColorScheme) {
+        let s = imageSize(ReminderView(reminders: [reminder(size, sticky: true)], folded: [], onTick: { _ in }), scheme: scheme)
+        #expect((s?.width ?? 0) > 0 && (s?.height ?? 0) > 0)
+    }
+
+    @Test func emptyTitleRendersOrbOnly() {
+        for size in [ReminderSize.medium, .large] {
+            let titled = imageSize(ReminderView(reminders: [reminder(size)], folded: [], onTick: { _ in }))
+            let orb = imageSize(ReminderView(reminders: [reminder(size, title: "")], folded: [], onTick: { _ in }))
+            #expect(orb?.width == ReminderView.iconSize(size))
+            #expect((orb?.width ?? 0) < (titled?.width ?? 0))
+        }
+        // Small is always icon-only.
+        #expect(imageSize(ReminderView(reminders: [reminder(.small)], folded: [], onTick: { _ in }))?.width == 44)
+    }
+
+    @Test func foldedOrbsAddARow() {
+        let r = reminder(.medium)
+        let plain = imageSize(ReminderView(reminders: [r], folded: [], onTick: { _ in }))
+        let folded = imageSize(ReminderView(reminders: [r], folded: [reminder(.large, sticky: true)], onTick: { _ in }))
+        #expect((folded?.height ?? 0) > (plain?.height ?? 0))
+    }
 }

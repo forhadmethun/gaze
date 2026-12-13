@@ -14,6 +14,9 @@ import os
     private let hub: SignalHub
     private let runner: EffectRunner
     private static let log = Logger(category: "engine")
+    private static let reminderLog = Logger(category: "reminders")
+    private var reminderClock: ReminderClock
+    private var lastReminderMono = Engine.mono()
     private var timer: DispatchSourceTimer?
     private var uncleanExits: [Date]
     private var lastSave: TimeInterval = 0
@@ -52,6 +55,7 @@ import os
         }
         Self.log.info("launch decision \(String(describing: decision), privacy: .public)")
         self.settings = settings
+        reminderClock = ReminderClock(settings: settings.reminders)
         self.settingsStore = settingsStore
         self.stateStore = stateStore
         self.hub = hub
@@ -75,6 +79,7 @@ import os
     func update(settings new: GazeSettings) {
         settings = new
         do { try settingsStore.save(new) } catch { Self.log.error("settings save failed: \(error, privacy: .public)") }
+        reminderClock.apply(new.reminders)
         applySettings()
         onSettingsChanged?()
     }
@@ -109,8 +114,32 @@ import os
         let activity = hub.snapshot()
         lastActivity = activity
         let fx = scheduler.tick(input(activity: activity))
+        tickReminders(activity)
         if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
+    }
+
+    /// Reminders count after the scheduler, so they see this tick's state. A planned wait is not a call (Decision 1).
+    private func tickReminders(_ activity: Activity) {
+        let now = Self.mono(), delta = max(0, now - lastReminderMono)
+        lastReminderMono = now
+        let hard = activity.hardReasons.contains { $0.isHard && !$0.isPlanned }
+        let context = ReminderContext.from(state: scheduler.state, away: scheduler.isAway, hardReason: hard)
+        guard let appearance = reminderClock.tick(delta: delta, context: context) else { return }
+        showReminder(appearance, settings: settings.reminders, muted: soundsMuted)
+    }
+
+    private func showReminder(_ appearance: ReminderAppearance, settings: ReminderSettings, muted: Bool) {
+        Self.reminderLog.info("reminder ids \(appearance.ids.map(\.uuidString).joined(separator: ","), privacy: .public)")
+        runner.reminders.show(appearance, settings: settings)
+        if !muted, let sound = appearance.sound { sounds.preview(sound, volume: self.settings.sounds.volume) }
+    }
+
+    /// Settings "Preview": shows the reminder for real, sound included even when muted (like the sound ▶︎).
+    func previewReminder(_ r: Reminder) {
+        var rs = ReminderSettings()
+        rs.custom = [r]
+        showReminder(ReminderAppearance(ids: [r.id], sound: r.sound == .none ? nil : r.sound), settings: rs, muted: false)
     }
 
     var soundsMuted: Bool { SoundPolicy.isMuted(state: scheduler.state, activity: lastActivity, presenting: presenting.isOn) }
@@ -119,6 +148,7 @@ import os
 
     private func run(_ fx: [Effect]) {
         for case .playSound(let e) in fx { sounds.play(e, settings: settings.sounds, muted: soundsMuted) }
+        if fx.contains(where: { if case .endBreak = $0 { true } else { false } }) { reminderClock.breakEnded() }
         if fx.contains(.persist) { save(cleanExit: false) }
         updateNapGuard()
         runner.run(fx)
