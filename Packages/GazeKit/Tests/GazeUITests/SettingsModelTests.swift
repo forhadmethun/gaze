@@ -104,7 +104,7 @@ import Testing
         #expect(ImageRenderer(content: SettingsRootView(model: model).frame(width: 880, height: 600)).nsImage != nil)
     }
 
-    @Test(arguments: SettingsPage.allCases.filter { !$0.comingInV2 }, [ColorScheme.light, .dark])
+    @Test(arguments: SettingsPage.allCases, [ColorScheme.light, .dark])
     func rendersEveryPage(page: SettingsPage, scheme: ColorScheme) {
         var s = GazeSettings.preset(.deepFocus)
         s.smartPause.deepFocusApps = [DeepFocusApp(bundleID: "com.apple.dt.Xcode", mode: .foreground)]

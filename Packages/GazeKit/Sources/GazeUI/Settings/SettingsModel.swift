@@ -40,6 +40,8 @@ public struct SettingsActions {
     public var previewSound: (SoundChoice, Double) -> Void = { _, _ in }
     /// Shows a reminder on screen now (the Preview button).
     public var previewReminder: (Reminder) -> Void = { _ in }
+    /// Runs a hook now with a sample breakStart event (the Test button).
+    public var testHook: (Hook) -> Void = { _ in }
     public var systemSounds: () -> [String] = { SoundPolicy.cachedSystemSoundNames }
     public var exportSettings: () -> Void = {}
     public var importSettings: () -> Void = {}

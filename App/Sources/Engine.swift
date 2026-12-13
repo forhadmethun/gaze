@@ -21,6 +21,9 @@ import os
     private let appUsage = AppUsageTracker()
     let websites = WebsiteTracker()
     private var lastStatsMono = Engine.mono()
+    private let hooks = HookRunner()
+    /// The scheduler state before the batch `run` is handling: every scheduler change flows through `run`, so the last run's end is this run's start.
+    private var stateBeforeRun: SchedulerState
     private var timer: DispatchSourceTimer?
     private var uncleanExits: [Date]
     private var lastSave: TimeInterval = 0
@@ -71,6 +74,7 @@ import os
         uncleanExits = exits
         scheduler = Scheduler(settings: settings, calendar: .autoupdatingCurrent, now: now, launch: decision,
                               plannedResolved: stored?.snapshot.plannedResolved ?? [:]) // follows time-zone changes (spec §6.12)
+        stateBeforeRun = scheduler.state
         save(cleanExit: false)
     }
 
@@ -168,10 +172,17 @@ import os
 
     var soundsMuted: Bool { SoundPolicy.isMuted(state: scheduler.state, activity: lastActivity, presenting: presenting.isOn) }
 
+    /// Settings "Test": runs the hook now with a sample event, whatever its trigger or enabled flag.
+    func testHook(_ hook: Hook) {
+        hooks.run(hook, event: HookEvent(trigger: .breakStart, kind: .short, seconds: 20, outcome: nil))
+    }
+
     func previewSound(_ choice: SoundChoice, volume: Double) { sounds.preview(choice, volume: volume) }
 
     private func run(_ fx: [Effect]) {
         for case .record(let e) in fx { recorder.record(e) }
+        hooks.fire(hookEvents(for: fx, state: stateBeforeRun), hooks: settings.automation.hooks)
+        stateBeforeRun = scheduler.state
         for case .playSound(let e) in fx { sounds.play(e, settings: settings.sounds, muted: soundsMuted) }
         if fx.contains(where: { if case .endBreak = $0 { true } else { false } }) { reminderClock.breakEnded() }
         if fx.contains(.persist) { save(cleanExit: false) }

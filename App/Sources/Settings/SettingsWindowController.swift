@@ -96,6 +96,7 @@ import UniformTypeIdentifiers
             return panel.runModal() == .OK ? panel.url : nil
         }
         a.previewSound = { [weak self] choice, volume in self?.engine?.previewSound(choice, volume: volume) }
+        a.testHook = { [weak self] in self?.engine?.testHook($0) }
         a.previewReminder = { [weak self] in self?.engine?.previewReminder($0) }
         a.cameras = { CameraSignal.devices() }
         a.exportSettings = { [weak self] in self?.exportSettings() }

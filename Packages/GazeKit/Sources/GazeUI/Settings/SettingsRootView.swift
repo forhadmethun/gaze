@@ -32,9 +32,6 @@ public enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .about: "info.circle"
         }
     }
-
-    /// v2 pages: listed, not selectable (owner call, spec §9).
-    var comingInV2: Bool { [.automation].contains(self) }
 }
 
 /// The Settings window content: sidebar, the page, and the live preview on the right (spec §9).
@@ -51,14 +48,7 @@ public struct SettingsRootView: View {
         NavigationSplitView {
             List(selection: $page) {
                 ForEach(SettingsPage.allCases) { p in
-                    if p.comingInV2 {
-                        Label { Text(p.title) + Text("  Coming in v2").font(.caption).foregroundStyle(.tertiary) } icon: { Image(systemName: p.symbol) }
-                            .foregroundStyle(.secondary)
-                            .selectionDisabled()
-                            .accessibilityLabel("\(p.title), coming in version 2")
-                    } else {
-                        Label(p.title, systemImage: p.symbol).tag(p)
-                    }
+                    Label(p.title, systemImage: p.symbol).tag(p)
                 }
             }
             .navigationSplitViewColumnWidth(190)
@@ -96,7 +86,7 @@ public struct SettingsRootView: View {
         case .reminders: RemindersPage(model: model)
         case .plannedBreaks: PlannedBreaksPage(model: model)
         case .stats: StatsPage(model: model)
-        case .automation: EmptyView() // not selectable
+        case .automation: AutomationPage(model: model)
         }
     }
 }
