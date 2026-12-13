@@ -8,12 +8,12 @@ struct LoginItemRowTests {
     }
 
     @Test func debugBuildIsDisabledEvenIfRegistered() {
-        #expect(row(debug: true, .enabled) == .unavailable("Available in the installed app"))
+        #expect(row(debug: true, .enabled) == .unavailable("Available in the installed app", on: true))
     }
 
     @Test func outsideApplicationsIsDisabled() {
         for p in ["/Users/me/Downloads/Gaze.app", "/Applicationsx/Gaze.app", "/Applications"] {
-            #expect(row(path: p, .notRegistered) == .unavailable("Move Gaze to Applications to launch at login"))
+            #expect(row(path: p, .notRegistered) == .unavailable("Move Gaze to Applications to launch at login", on: false))
         }
     }
 
@@ -24,7 +24,15 @@ struct LoginItemRowTests {
         #expect(row(.requiresApproval) == .needsApproval)
     }
 
-    @Test func approvalBeatsLocationCheckOnlyInInstalledApp() {
-        #expect(row(path: "/tmp/Gaze.app", .requiresApproval) == .unavailable("Move Gaze to Applications to launch at login"))
+    @Test func locationCheckBeatsApproval() {
+        #expect(row(path: "/tmp/Gaze.app", .requiresApproval) == .unavailable("Move Gaze to Applications to launch at login", on: false))
+    }
+
+    /// A disabled row's toggle shows the system state, not the saved setting.
+    @Test func toggleShowsSystemStateOnlyEnabledIsOn() {
+        #expect(row(debug: true, .enabled).isOn)
+        #expect(!row(debug: true, .notRegistered).isOn)
+        #expect(!row(.requiresApproval).isOn)
+        #expect(row(.enabled).isOn && !row(.notFound).isOn)
     }
 }

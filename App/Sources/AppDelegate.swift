@@ -39,12 +39,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         runner.onRun = { [weak statusItem, watchdog] in
             watchdog.heartbeat()
             statusItem?.refresh()
+            SettingsWindowController.shared.refreshState()
         }
         let hotKey = EmergencyHotKey { [weak engine] in engine?.emergencyExit() }
         hotKey.register()
         TerminationHandler.install { [weak engine] in SettingsWindowController.shared.flush(); engine?.shutDown() }
         engine.start()
-LoginItem.sync(engine)
+        LoginItem.sync(engine)
         statusItem.refresh()
         self.engine = engine
         self.statusItem = statusItem

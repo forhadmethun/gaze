@@ -80,9 +80,29 @@ import Testing
         oh.enabled = false // still kept: enabling later must not find an empty set
         #expect(!SettingsModel.canToggle(day: 2, in: oh))
     }
+
+    /// Final review item 13: an outside writer (login item, onboarding) flushes first, writes, then the model resets.
+    @Test func outsideWriteKeepsPendingEditAndShowsOutsideChange() {
+        var saved = GazeSettings()
+        let m = model { saved = $0 }
+        m.settings.maxSnoozes = 7 // still inside the debounce
+        m.flush() // the outside writer's first step
+        var s = saved
+        s.launchAtLogin = true // the outside change
+        saved = s
+        m.reset(to: saved) // the engine hook, no flush
+        #expect(saved.maxSnoozes == 7 && saved.launchAtLogin)
+        #expect(m.settings == saved)
+    }
 }
 
 @MainActor struct SettingsRenderTests {
+    @Test func rendersSafeModeBanner() {
+        let model = SettingsModel(settings: GazeSettings(), actions: SettingsActions(commit: { _ in }))
+        model.safeMode = true
+        #expect(ImageRenderer(content: SettingsRootView(model: model).frame(width: 880, height: 600)).nsImage != nil)
+    }
+
     @Test(arguments: SettingsPage.allCases.filter { !$0.comingInV2 }, [ColorScheme.light, .dark])
     func rendersEveryPage(page: SettingsPage, scheme: ColorScheme) {
         var s = GazeSettings.preset(.deepFocus)
@@ -102,4 +122,5 @@ import Testing
     @Test func everyDifficultyHasAnExplanation() {
         #expect(Set([SkipDifficulty.casual, .balanced, .hardcore].map(BreaksPage.explanation)).count == 3)
     }
+
 }

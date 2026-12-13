@@ -21,7 +21,9 @@ import ServiceManagement
 
     /// The system state is the truth: mirror it into the saved setting, writing only on a difference.
     static func sync(_ engine: Engine) {
-        guard case .toggle(let on) = row, engine.settings.launchAtLogin != on else { return }
+        guard case .toggle(let on) = row else { return }
+        SettingsWindowController.shared.flush() // a pending Settings edit commits first, so this write keeps it
+        guard engine.settings.launchAtLogin != on else { return }
         var s = engine.settings
         s.launchAtLogin = on
         engine.update(settings: s)

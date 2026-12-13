@@ -1,3 +1,4 @@
+import AppKit
 import GazeCore
 import SwiftUI
 
@@ -67,13 +68,17 @@ struct GeneralPage: View {
     }
 
     @ViewBuilder private var launchAtLogin: some View {
-        let disabled: String? = if case .unavailable(let note) = loginRow { note } else { nil }
-        Toggle(isOn: Binding(get: { model.settings.launchAtLogin }, set: { setLogin($0) })) {
+        let disabled: String? = if case .unavailable(let note, _) = loginRow { note } else { nil }
+        Toggle(isOn: Binding(get: { loginRow.isOn }, set: { setLogin($0) })) {
             Text("Launch at login")
             if let disabled { Text(disabled) }
         }
         .disabled(disabled != nil || loginRow == .needsApproval)
-        .onAppear { refreshLogin() }
+        .onAppear { refreshLogin(clearingError: true) }
+        // Approval in System Settings, then back to Gaze: show the new state.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshLogin(clearingError: true)
+        }
         if loginRow == .needsApproval {
             HStack {
                 Text("Approve Gaze in Login Items")
@@ -95,7 +100,9 @@ struct GeneralPage: View {
         refreshLogin()
     }
 
-    private func refreshLogin() {
+    /// A refresh on appear or activation drops an old error; after a failed toggle the error stays.
+    private func refreshLogin(clearingError: Bool = false) {
+        if clearingError { loginError = nil }
         loginRow = model.actions.loginItemRow()
         switch loginRow {
         case .toggle(let on): model.settings.launchAtLogin = on

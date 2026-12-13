@@ -29,6 +29,8 @@ public struct SettingsActions {
     public var restoreDefaults: () -> Void = {}
     public var revealSettingsFile: () -> Void = {}
     public var showWelcome: () -> Void = {}
+    /// Leaves safe mode (the banner's Resume button).
+    public var resume: () -> Void = {}
 
     public init(commit: @escaping (GazeSettings) -> Void) { self.commit = commit }
 }
@@ -38,6 +40,8 @@ public struct SettingsActions {
     public var settings: GazeSettings {
         didSet { if settings != committed { schedule() } }
     }
+    /// The scheduler is in safe mode after a crash loop: the window shows a banner with Resume.
+    public var safeMode = false
     @ObservationIgnored public var actions: SettingsActions
     @ObservationIgnored public var debounce: Duration = .milliseconds(300)
     @ObservationIgnored private var committed: GazeSettings

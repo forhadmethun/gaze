@@ -30,6 +30,7 @@ import SwiftUI
                 preset: engine.settings.normalizedPreset().preset, hasNotch: hasNotch,
                 choose: { [weak self] id in
                     guard let engine = self?.engine else { return }
+                    SettingsWindowController.shared.flush() // keep a pending Settings edit
                     var s = engine.settings
                     s.applyPreset(id)
                     engine.update(settings: s) // same path as Settings: saves and re-applies
@@ -48,6 +49,7 @@ import SwiftUI
     func windowWillClose(_ notification: Notification) {
         window = nil // a fresh view next time, back on card 1
         guard let engine, !engine.settings.onboardingDone else { return }
+        SettingsWindowController.shared.flush() // keep a pending Settings edit
         var s = engine.settings
         s.onboardingDone = true
         engine.update(settings: s)

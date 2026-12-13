@@ -12,9 +12,10 @@ import UniformTypeIdentifiers
     static let shared = SettingsWindowController()
     weak var engine: Engine? {
         didSet {
+            // Outside writers call `flush()` before they read engine.settings, so the user's edit is already in it.
+            // No flush here: that would write the stale model over the outside change. Minimized windows reset too.
             engine?.onSettingsChanged = { [weak self] in
-                guard let self, let model, window?.isVisible == true, let engine = self.engine else { return }
-                model.flush() // an edit still in the debounce commits first, so it isn't lost
+                guard let self, let model, let engine = self.engine else { return }
                 model.reset(to: engine.settings)
             }
         }
@@ -29,6 +30,7 @@ import UniformTypeIdentifiers
         LoginItem.sync(engine) // the system may have changed it since launch
         let model = model ?? SettingsModel(settings: engine.settings, actions: actions())
         self.model = model
+        refreshState()
         if window?.isVisible != true {
             model.flush() // a minimized window can still hold an edit inside the debounce
             model.reset(to: engine.settings)
@@ -39,8 +41,15 @@ import UniformTypeIdentifiers
         window.makeKeyAndOrderFront(nil)
     }
 
-    /// Saves an edit still inside the debounce (window closing, app quitting).
+    /// Saves an edit still inside the debounce (window closing, app quitting, and before any outside settings writer reads).
     func flush() { model?.flush() }
+
+    /// Follows the scheduler state the window shows (the safe-mode banner). Called after every engine run.
+    func refreshState() {
+        guard let model, let engine else { return }
+        let safe = engine.scheduler.state == .safeMode
+        if model.safeMode != safe { model.safeMode = safe }
+    }
 
     func windowWillClose(_ notification: Notification) { flush() }
 
@@ -67,6 +76,7 @@ import UniformTypeIdentifiers
         a.openLoginItemsSettings = { SMAppService.openSystemSettingsLoginItems() }
         a.previewBreak = { [weak self] in self?.engine?.send(.customBreak(5, .demo)) }
         a.showWelcome = { OnboardingWindowController.shared.show() }
+        a.resume = { [weak self] in self?.engine?.send(.resume) }
         a.chooseApps = { [weak self] in self?.chooseApps() ?? [] }
         a.chooseImage = { Self.choose(files: true) }
         a.chooseFolder = { Self.choose(files: false) }

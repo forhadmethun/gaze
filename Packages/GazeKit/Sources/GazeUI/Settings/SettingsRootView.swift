@@ -63,13 +63,27 @@ public struct SettingsRootView: View {
             }
             .navigationSplitViewColumnWidth(190)
         } detail: {
-            HStack(spacing: 0) {
-                content.frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                LivePreview(settings: model.settings, onPreviewBreak: model.actions.previewBreak)
-                    .frame(width: 280)
+            VStack(spacing: 0) {
+                if model.safeMode { safeModeBanner }
+                HStack(spacing: 0) {
+                    content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Divider()
+                    LivePreview(settings: model.settings, onPreviewBreak: model.actions.previewBreak)
+                        .frame(width: 280)
+                }
             }
         }
+    }
+
+    private var safeModeBanner: some View {
+        HStack {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow).accessibilityHidden(true)
+            Text("Gaze recovered from a crash and paused breaks.")
+            Spacer()
+            Button("Resume", action: model.actions.resume)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .background(.yellow.opacity(0.15))
     }
 
     @ViewBuilder private var content: some View {
