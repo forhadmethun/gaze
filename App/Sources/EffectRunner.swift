@@ -16,6 +16,7 @@ import os
     private var breakToken = 0 // changes at every break start and end, so a late folder pick can tell it is stale
     private var plannedPrompt: PlannedPrompt?
     private var overtime: (minutes: Int, until: TimeInterval)?
+    private var note: (text: String, until: Date)?
     private let pickerStore = PickerStore(directory: Paths.support)
     private lazy var picker = pickerStore.load()
     weak var engine: Engine?
@@ -36,11 +37,14 @@ import os
     }
 
     func run(_ effects: [Effect]) {
+        toast.pin = engine?.settings.toastScreen ?? .active
+        reminders.pin = toast.pin
         for effect in effects where effect != .persist { // Engine saves on .persist
             switch effect {
-            case .startBreak(let info): breakToken += 1; plannedPrompt = nil; reminders.setBreakShowing(true); panels.show(info, model: model(info)) // no prompt over a break
+            case .startBreak(let info): breakToken += 1; plannedPrompt = nil; reminders.setBreakShowing(true); panels.show(info, model: model(info), skipCapture: effects.contains(.lockScreen)) // no prompt over a break
             case .updateBreak(let info): panels.update(info)
             case .endBreak(let outcome): breakToken += 1; panels.hide(after: outcome); reminders.setBreakShowing(false)
+            case .lockScreen: MacLocker.lock() // after `.startBreak` in the batch, so the panels are already up
             case .showToast(let kind, let n): showToast(kind, secondsLeft: n)
             case .showPlannedPrompt(let p): showPrompt(p)
             case .hidePlannedPrompt: plannedPrompt = nil
@@ -54,6 +58,14 @@ import os
         }
         updateWarningUI()
         onRun?()
+    }
+
+    /// The "finished while you were away" note: shown at the toast spot until it times out.
+    func showNote(_ text: String, for seconds: TimeInterval) {
+        note = (text, Date().addingTimeInterval(seconds))
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        updateWarningUI()
     }
 
     private func showToast(_ kind: BreakKind, secondsLeft n: Int) {
@@ -82,11 +94,12 @@ import os
         if let w = engine.scheduler.plannedWarning { state = w.holdingOff ? .holdingOff : w.countdown ? .countdown(w.secondsLeft) : .warning(secondsLeft: w.secondsLeft) }
         if let until = toastFullUntil, now >= until { toastFullUntil = nil; toastAutoHidden = true }
         if let o = overtime, now >= o.until { overtime = nil }
+        if let n = note, Date() >= n.until { note = nil }
         let m = toast.model
         // Assign only on change: every @Observable write invalidates the view, and this runs once a second.
         func set<T: Equatable>(_ key: ReferenceWritableKeyPath<ToastModel, T>, _ value: T) { if m[keyPath: key] != value { m[keyPath: key] = value } }
         let mode = ToastMode.derive(state: state, fullShowing: toastFullUntil != nil, autoHidden: toastAutoHidden, overtime: overtime?.minutes,
-                                  plannedPrompt: plannedPrompt)
+                                  plannedPrompt: plannedPrompt, note: note?.text)
         if case .overtime = mode {} else { overtime = nil } // a state change (break, hard reason) drops the nudge for good
         set(\.mode, mode)
         if case .warning(let n) = state { set(\.secondsLeft, n) } else if case .countdown(let n) = state { set(\.secondsLeft, n) }

@@ -1,6 +1,7 @@
 import AppKit
 import GazeCore
 import GazeSignals
+import GazeUI
 import os
 
 /// The 1 Hz loop: signals, then scheduler, then effects. Owns persistence of the scheduler state.
@@ -27,6 +28,11 @@ import os
     /// The scheduler state before the batch `run` is handling: every scheduler change flows through `run`, so the last run's end is this run's start.
     private var stateBeforeRun: SchedulerState
     private var timer: DispatchSourceTimer?
+    /// "Finished while you were away": fed by lock events and `.endBreak` effects (separate from the scheduler's away rules).
+    private var lockNote = LockNote()
+    #if LOCKSCREEN_WIDGET
+    private let lockWidget = LockScreenWidget()
+    #endif
     private var uncleanExits: [Date]
     private var lastSave: TimeInterval = 0
     private var napGuard: NSObjectProtocol?
@@ -94,6 +100,7 @@ import os
     }
 
     func start() {
+        prewarmTexture()
         // Once: a later read would record them again. No hooks: these describe a break or away from before the launch.
         run(scheduler.consumeLaunchEffects(), hooks: false)
         let t = DispatchSource.makeTimerSource(queue: .main)
@@ -115,7 +122,18 @@ import os
         onSettingsApplied?()
     }
 
+    /// Renders the chosen texture off the main thread ahead of the first break or Settings visit.
+    private func prewarmTexture() {
+        let kind: TextureKind
+        switch settings.appearance.background {
+        case .texture(let k), .split(let k): kind = k
+        default: return
+        }
+        for scale in Set(NSScreen.screens.map(\.backingScaleFactor)) { TextureRenderer.prewarm(kind, scale: scale) }
+    }
+
     private func applySettings() {
+        prewarmTexture()
         #if DEBUG
         var s = settings
         if shortTimers { s.workInterval = 30; s.shortBreak = 10; s.warnLead = 10 }
@@ -158,6 +176,9 @@ import os
     /// Clean quit: stop ticking and store the snapshot with `cleanExit = true`.
     func shutDown() {
         timer?.cancel()
+        #if LOCKSCREEN_WIDGET
+        lockWidget.hide()
+        #endif
         hub.stopAll()
         recorder.flush()
         save(cleanExit: true)
@@ -167,11 +188,31 @@ import os
         shouldPollExpensive = computeShouldPoll()
         let activity = hub.snapshot()
         lastActivity = activity
+        for e in activity.events where e.kind == .lock { lockNote.screenLocked() }
         let fx = scheduler.tick(input(activity: activity))
         if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
+        // The last lock/unlock event wins: an unlock then lock in one tick leaves the Mac locked.
+        if LockNote.unlocks(activity.events) { screenUnlocked() }
+        updateLockWidget()
         tickStats()
         tickReminders(activity) // after the effects: a break that just ended has already hidden its panel
+    }
+
+    private func screenUnlocked() {
+        if let text = lockNote.screenUnlocked() { runner.showNote(text, for: 6) }
+    }
+
+    /// Spike: the pill shows only during a break, and "Break finished" if it ended while locked.
+    private func updateLockWidget() {
+        #if LOCKSCREEN_WIDGET
+        var text: String?
+        if lockNote.isLocked, settings.lockScreenWidget {
+            if case .onBreak(let info) = scheduler.state { text = String(format: "Break %d:%02d", Int(info.remaining) / 60, Int(info.remaining) % 60) }
+            else if lockNote.finishedWhileLocked { text = "Break finished" }
+        }
+        lockWidget.update(text: text, placement: settings.lockScreenWidgetPlacement)
+        #endif
     }
 
     private func tickStats() {
@@ -198,6 +239,7 @@ import os
     private func showReminder(_ appearance: ReminderAppearance, settings: ReminderSettings, respectMute: Bool) {
         Self.reminderLog.info("reminder ids \(appearance.ids.map(\.uuidString).joined(separator: ","), privacy: .public)")
         // The sound plays only when the card shows, and the mute rule is read then.
+        runner.reminders.pin = self.settings.toastScreen
         runner.reminders.show(appearance, settings: settings) { [weak self] in
             guard let self, let sound = appearance.sound, !(respectMute && soundsMuted) else { return }
             sounds.preview(sound, volume: self.settings.sounds.volume)
@@ -208,6 +250,7 @@ import os
     func previewReminder(_ r: Reminder) {
         var rs = ReminderSettings()
         rs.custom = [r]
+        rs.ripple = settings.reminders.ripple
         showReminder(ReminderAppearance(ids: [r.id], sound: r.sound == .none ? nil : r.sound), settings: rs, respectMute: false)
     }
 
@@ -226,6 +269,9 @@ import os
         stateBeforeRun = scheduler.state
         for case .playSound(let e) in fx { sounds.play(e, settings: settings.sounds, muted: soundsMuted) }
         if fx.contains(where: { if case .endBreak = $0 { true } else { false } }) { reminderClock.breakEnded() }
+        for case .endBreak(let outcome) in fx {
+            lockNote.breakEnded(outcome)
+        }
         if fx.contains(.persist) { save(cleanExit: false) }
         updateNapGuard()
         runner.run(fx)

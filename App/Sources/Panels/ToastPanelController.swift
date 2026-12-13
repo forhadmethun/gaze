@@ -1,4 +1,5 @@
 import AppKit
+import GazeCore
 import GazeUI
 
 /// A non-activating, borderless panel at `.statusBar` level, built the same way for the toast and the cursor pill.
@@ -28,13 +29,14 @@ import GazeUI
         return p
     }()
     private var shownMode: ToastMode = .hidden
+    var pin: ScreenPin = .active
 
     /// Call after changing `model`. Re-sizes and re-places only when the mode changes; the countdown updates itself.
     func refresh() {
         guard model.mode != shownMode else { return }
         shownMode = model.mode
         guard model.mode != .hidden else { return panel.orderOut(nil) }
-        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+        let screen = NSScreen.toastScreen(pin)
         guard let area = screen?.visibleFrame else { return }
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.fittingSize

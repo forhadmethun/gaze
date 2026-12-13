@@ -26,6 +26,14 @@ public struct SettingsActions {
     /// Calendar access was denied or restricted while Calendar Smart Pause is on.
     public var calendarPermissionNeeded: () -> Bool = { false }
     public var openCalendarSettings: () -> Void = {}
+    /// Screen Recording for the split break. `screenRecordingGranted` never prompts; `requestScreenRecording` is the
+    /// only call in the app that may (the Allow button), and returns whether access is granted now.
+    public var screenRecordingGranted: () -> Bool = { false }
+    public var requestScreenRecording: () -> Bool = { false }
+    public var openScreenRecordingSettings: () -> Void = {}
+    /// Whether the Allow button was pressed before (persisted: the system asks only once, so a denial must outlive the page).
+    public var screenRecordingAsked: () -> Bool = { false }
+    public var markScreenRecordingAsked: () -> Void = {}
     public var statsSnapshot: () -> StatsSnapshot = { StatsSnapshot() }
     /// Erases every stored stat, on disk and in memory.
     public var deleteAllStats: () -> Void = {}
@@ -35,6 +43,8 @@ public struct SettingsActions {
     /// An image file or a folder of images the user picked, or nil if cancelled.
     public var chooseImage: () -> URL? = { nil }
     public var chooseFolder: () -> URL? = { nil }
+    /// Connected screens as (display UUID, name), for the toast screen picker.
+    public var screens: () -> [(id: String, name: String)] = { [] }
     /// Connected cameras as (UID, name).
     public var cameras: () -> [(uid: String, name: String)] = { [] }
     /// A sound file the user picked, or nil if cancelled.

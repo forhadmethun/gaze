@@ -57,6 +57,7 @@ public struct BackgroundView: View {
     private let thumbnail: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: CGImage?
+    @State private var tile: CGImage?
     @State private var occluded = false
 
     /// `thumbnail` renders static, small, with no dim or blur: for the gallery.
@@ -73,12 +74,14 @@ public struct BackgroundView: View {
         .clipped()
         .animation(.easeOut(duration: 0.6), value: image != nil) // fade the photo in over the fallback
         .task(id: choice) { await loadImageIfNeeded() }
+        .task(id: textureKey) { await loadTile() }
     }
 
     @ViewBuilder private var content: some View {
         switch choice {
         case .gradient(let p): gradient(p)
         case .animated(let p): mesh(p)
+        case .texture(let k), .split(let k): texture(k) // the split animation is drawn by the break view
         case .wallpaper, .image, .folder:
             if let image {
                 Color.clear.overlay { Image(decorative: image, scale: 1).resizable().scaledToFill() }
@@ -87,6 +90,47 @@ public struct BackgroundView: View {
                 gradient(.slate)
             }
         }
+    }
+
+    /// The seamless tile, repeated. Blur is skipped: it would only smear the material. Sheen and shading are one
+    /// gradient per screen, not part of the tile, so they never repeat.
+    private func texture(_ k: TextureKind) -> some View {
+        return GeometryReader { geo in
+            let r = max(geo.size.width, geo.size.height)
+            ZStack {
+                if let tile, thumbnail { // a small corner of the pattern, not a seamless tile: fill, never repeat
+                    Color.clear.overlay { Image(decorative: tile, scale: textureScale).resizable().scaledToFill() }.clipped()
+                } else if let tile { Image(decorative: tile, scale: textureScale).resizable(resizingMode: .tile) } else {
+                    let c = TextureRenderer.baseColor(k)
+                    Color(red: c.r, green: c.g, blue: c.b)
+                }
+                switch k {
+                case .leather:
+                    RadialGradient(colors: [.clear, .black.opacity(0.4)], center: .center, startRadius: r * 0.15, endRadius: r * 0.75)
+                case .brushedMetal:
+                    RadialGradient(colors: [.white.opacity(0.3), .clear], center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: r * 0.7)
+                    RadialGradient(colors: [.clear, .black.opacity(0.22)], center: .center, startRadius: r * 0.3, endRadius: r * 0.8)
+                default: EmptyView()
+                }
+            }
+        }
+    }
+
+    private var textureScale: CGFloat { screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2 }
+    private var textureKind: TextureKind? {
+        switch choice { case .texture(let k), .split(let k): k; default: nil }
+    }
+    private var texturePoints: Int { thumbnail ? TextureRenderer.thumbnailPoints : TextureRenderer.tilePoints }
+    private var textureKey: String { textureKind.map { "\($0)@\(textureScale)/\(texturePoints)" } ?? "" }
+
+    /// The first render of a tile is slow (cold leather, scale 2): it runs off the main thread, the flat base colour shows meanwhile.
+    private func loadTile() async {
+        tile = nil // never the old texture under a new one
+        guard let kind = textureKind else { return }
+        let scale = textureScale, points = texturePoints
+        let rendered = await Task.detached(priority: .userInitiated) { TextureRenderer.tile(kind, scale: scale, points: points) }.value
+        guard !Task.isCancelled else { return }
+        tile = rendered
     }
 
     private func gradient(_ p: GradientPreset) -> some View {

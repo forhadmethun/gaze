@@ -5,7 +5,7 @@ import GazeUI
 final class BreakPanel: NSPanel {
     private let model: BreakViewModel
 
-    init(screen: NSScreen, model: BreakViewModel) {
+    init(screen: NSScreen, model: BreakViewModel, still: CGImage? = nil) {
         self.model = model
         super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .screenSaver
@@ -16,7 +16,7 @@ final class BreakPanel: NSPanel {
         isReleasedWhenClosed = false
         hidesOnDeactivate = false // ⌘Tab to another app must not hide a break (spec §6.8)
         worksWhenModal = true // Skip and ⎋ keep working while a Settings open/save panel runs modal
-        contentView = FirstMouseHostingView(rootView: BreakView(model: model, screen: screen))
+        contentView = FirstMouseHostingView(rootView: BreakView(model: model, screen: screen, still: still))
         setFrame(screen.frame, display: false)
     }
 

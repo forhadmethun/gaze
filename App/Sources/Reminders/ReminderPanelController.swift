@@ -7,6 +7,7 @@ import GazeUI
 @MainActor final class ReminderPanelController {
     private var stack = ReminderStack()
     private var settings = ReminderSettings()
+    var pin: ScreenPin = .active
     private var pendingSound: (() -> Void)? // the first queued appearance's sound
     private var hideTask: Task<Void, Never>?
     private lazy var hosting: FirstMouseHostingView<ReminderView> = {
@@ -21,7 +22,7 @@ import GazeUI
     }()
 
     private func view() -> ReminderView {
-        ReminderView(reminders: stack.cards, folded: stack.folded, onTick: { [weak self] id in self?.mutate { $0.dismiss(id) } },
+        ReminderView(reminders: stack.cards, folded: stack.folded, ripple: settings.ripple, onTick: { [weak self] id in self?.mutate { $0.dismiss(id) } },
                      onExpand: { [weak self] id in self?.mutate { $0.expand(id) } })
     }
 
@@ -76,7 +77,7 @@ import GazeUI
         hosting.layoutSubtreeIfNeeded()
         let size = hosting.intrinsicContentSize
         hosting.setFrameSize(size)
-        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
+        let screen = NSScreen.toastScreen(pin)
         guard let area = screen?.visibleFrame else { return }
         panel.ignoresMouseEvents = !(stack.cards.contains { $0.stayUntilTicked } || !stack.folded.isEmpty)
         panel.setFrame(NSRect(x: area.midX - size.width / 2, y: area.maxY - 12 - size.height, width: size.width, height: size.height), display: true)

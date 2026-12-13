@@ -43,6 +43,15 @@ struct BreaksPage: View {
                 .pickerStyle(.segmented)
                 Text(Self.explanation(model.settings.difficulty)).font(.callout).foregroundStyle(.secondary)
             }
+            Section {
+                Picker("Lock the Mac when a break starts", selection: $model.settings.lockOnBreak) {
+                    Text("Off").tag(LockOnBreak.off)
+                    Text("Long breaks only").tag(LockOnBreak.longOnly)
+                    Text("All breaks").tag(LockOnBreak.all)
+                }
+            } footer: {
+                Text("Uses a private macOS function; may need your password after the break.")
+            }
             Section("Warnings") {
                 Stepper("Heads-up: \(durationText(model.settings.warnLead)) before", value: $model.settings.warnLead, in: 15...300, step: 15)
                 Picker("Countdown", selection: $model.settings.countdownLead) {

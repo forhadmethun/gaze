@@ -65,6 +65,7 @@ import Testing
 
     nonisolated static let allChoices: [BackgroundChoice] =
         GradientPreset.allCases.map { .gradient($0) } + AnimatedPreset.allCases.map { .animated($0) } + [.wallpaper]
+        + TextureKind.gallery.map { .texture($0) } + [.split(.linen)]
 
     @Test(arguments: allChoices)
     func rendersEveryBackground(choice: BackgroundChoice) {
@@ -151,6 +152,12 @@ import Testing
         let plain = imageSize(ReminderView(reminders: [r], folded: [], onTick: { _ in }))
         let folded = imageSize(ReminderView(reminders: [r], folded: [reminder(.large, sticky: true)], onTick: { _ in }))
         #expect((folded?.height ?? 0) > (plain?.height ?? 0))
+    }
+
+    @Test(arguments: [true, false])
+    func reminderViewRendersWithAndWithoutRipple(ripple: Bool) {
+        let v = ReminderView(reminders: [reminder(.medium), reminder(.small)], folded: [reminder(.large, sticky: true)], ripple: ripple, onTick: { _ in })
+        #expect(ImageRenderer(content: v).nsImage != nil)
     }
 
     private func chipWidth(_ chips: QuickLookChips) -> CGFloat? {

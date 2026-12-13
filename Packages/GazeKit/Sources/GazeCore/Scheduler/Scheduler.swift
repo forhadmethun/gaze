@@ -125,11 +125,11 @@ public struct Scheduler: Sendable {
         case .startBreakNow:
             guard canStartBreak else { return [] }
             let kind = nextBreakKind
-            fx = beginBreak(makeBreak(kind, total: length(of: kind), source: .ui))
+            fx = beginBreak(makeBreak(kind, total: length(of: kind), source: .ui), locks: true)
         case .startNextBreak(let source):
             guard canStartBreak else { return [] }
             let kind = nextBreakKind
-            fx = beginBreak(makeBreak(kind, total: length(of: kind), source: source))
+            fx = beginBreak(makeBreak(kind, total: length(of: kind), source: source), locks: source == .ui)
         case .customBreak(let seconds, let source):
             guard canStartBreak else { return [] }
             let range: ClosedRange<TimeInterval> = switch source {
@@ -224,7 +224,7 @@ public struct Scheduler: Sendable {
         if left <= settings.warnLead, !activeReasons.isEmpty { return enterDeferral() }
         if left <= 0 {
             if holdOffActive, settings.holdOffCap > 0 { return enterHoldOff() }
-            return beginBreak(makeBreak(kind, total: length(of: kind), source: .schedule))
+            return beginBreak(makeBreak(kind, total: length(of: kind), source: .schedule), locks: true)
         }
         if left <= settings.countdownLead {
             state = .countdown(n)
@@ -362,11 +362,13 @@ public struct Scheduler: Sendable {
         }
     }
 
-    mutating func beginBreak(_ info: BreakInfo) -> [Effect] {
+    /// `locks`: the caller started a scheduled or UI break; the setting and the kind decide the rest.
+    mutating func beginBreak(_ info: BreakInfo, locks: Bool = false) -> [Effect] {
         let fx = dismissWarning()
         officeStartPending = state == .outsideOfficeHours
         state = .onBreak(info)
-        return fx + flushDeferral() + [.startBreak(info), .playSound(.breakStart)]
+        let lock = locks && (settings.lockOnBreak == .all ? [.short, .long].contains(info.kind) : settings.lockOnBreak == .longOnly && info.kind == .long)
+        return fx + flushDeferral() + [.startBreak(info)] + (lock ? [.lockScreen] : []) + [.playSound(.breakStart)]
     }
 
     /// Ends the break. With `thenWork` false the caller sets the next state itself (stop, safe mode).

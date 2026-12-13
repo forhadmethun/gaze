@@ -7,6 +7,7 @@ import os
     private let log = Logger(category: "sound")
     private var playing: [SoundEvent: NSSound] = [:] // strong refs: NSSound stops if released mid-play
     private var previewing: NSSound?
+    private var synthData: [SynthSound: Data] = [:] // WAV bytes cached; each play gets a fresh NSSound
 
     func play(_ event: SoundEvent, settings: SoundSettings, muted: Bool) {
         playing.removeValue(forKey: event)?.stop() // cut the previous one for this event
@@ -28,6 +29,7 @@ import os
         case .none: return nil
         case .system(let name): sound = (NSSound(named: NSSound.Name(name))?.copy() as? NSSound) // a copy: the named instance is shared
         case .file(let url): sound = NSSound(contentsOf: url, byReference: true)
+        case .synth(let s): sound = NSSound(data: synthData[s] ?? { let d = SoundSynth.wav(s); synthData[s] = d; return d }())
         }
         guard let sound else { log.error("sound unavailable for \(label, privacy: .public): \(String(describing: choice), privacy: .private)"); return nil }
         sound.volume = Float(min(max(volume, 0), 1))

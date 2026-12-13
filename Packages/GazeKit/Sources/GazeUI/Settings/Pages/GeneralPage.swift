@@ -62,10 +62,32 @@ struct GeneralPage: View {
             }
             Section("Displays") {
                 Toggle("Show breaks on all displays", isOn: $model.settings.showOnAllDisplays)
+                screenPicker
             }
         }
         .formStyle(.grouped)
     }
+
+    /// Tagged by display id, so a renamed or localised display still shows as selected.
+    private var screenPicker: some View {
+        let connected = connectedScreens
+        var rows = connected
+        if case .pinned(let id, let name) = model.settings.toastScreen, !connected.contains(where: { $0.id == id }) {
+            rows.append((id, "\(name) (not connected)")) // unplugged: keeps its saved name
+        }
+        let selection = Binding<String?>(
+            get: { if case .pinned(let id, _) = model.settings.toastScreen { id } else { nil } },
+            set: { id in
+                guard let id else { return model.settings.toastScreen = .active }
+                if let screen = connected.first(where: { $0.id == id }) { model.settings.toastScreen = .pinned(id: id, name: screen.name) }
+            })
+        return Picker("Show toasts and reminders on", selection: selection) {
+            Text("Screen with the pointer").tag(String?.none)
+            ForEach(rows, id: \.id) { screen in Text(screen.name).tag(String?.some(screen.id)) }
+        }
+    }
+
+    private var connectedScreens: [(id: String, name: String)] { model.actions.screens() }
 
     @ViewBuilder private var launchAtLogin: some View {
         let disabled: String? = if case .unavailable(let note, _) = loginRow { note } else { nil }

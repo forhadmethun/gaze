@@ -10,6 +10,7 @@ public enum AnimatedPreset: String, Codable, CaseIterable, Sendable { case auror
 
 public enum BackgroundChoice: Codable, Equatable, Sendable {
     case gradient(GradientPreset), animated(AnimatedPreset), wallpaper, image(URL), folder(URL)
+    case texture(TextureKind), split(TextureKind) // split reveals the texture; the split animation is drawn by the break view
 }
 
 public struct AppearanceSettings: Codable, Equatable, Sendable {
@@ -66,7 +67,7 @@ public struct ContentSettings: Codable, Equatable, Sendable {
     }
 }
 
-public enum SoundChoice: Codable, Equatable, Sendable { case none, system(String), file(URL) }
+public enum SoundChoice: Codable, Equatable, Sendable { case none, system(String), file(URL), synth(SynthSound) }
 
 public struct SoundSettings: Codable, Equatable, Sendable {
     public var headsUp: SoundChoice = .system("Tink")
@@ -230,6 +231,10 @@ public struct GazeSettings: Codable, Equatable, Sendable {
     public var plannedBreaks: [PlannedBreak] = []
     public var stats = StatsSettings()
     public var automation = AutomationSettings()
+    public var lockOnBreak: LockOnBreak = .off
+    public var lockScreenWidget = false
+    public var lockScreenWidgetPlacement: LockScreenWidgetPlacement = .underClock
+    public var toastScreen: ScreenPin = .active
 
     public init() {}
 
@@ -288,7 +293,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         case maxSoftDeferral, holdOffCap, officeHours, tomorrowFallbackHour, smartPause
         case menuBarStyle, menuBarMode, hideMenuBarIcon, appearance, content, sounds
         case showOnAllDisplays, launchAtLogin, onboardingDone
-        case reminders, plannedBreaks, stats, automation
+        case reminders, plannedBreaks, stats, automation, lockOnBreak, lockScreenWidget, lockScreenWidgetPlacement, toastScreen
     }
 
     /// Synthesized encoding drops nil keys, so a "Never" `maxSoftDeferral` would reload as the default. Write it as null.
@@ -311,6 +316,8 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         try c.encode(onboardingDone, forKey: .onboardingDone)
         try c.encode(reminders, forKey: .reminders); try c.encode(plannedBreaks, forKey: .plannedBreaks)
         try c.encode(stats, forKey: .stats); try c.encode(automation, forKey: .automation)
+        try c.encode(lockOnBreak, forKey: .lockOnBreak); try c.encode(toastScreen, forKey: .toastScreen)
+        try c.encode(lockScreenWidget, forKey: .lockScreenWidget); try c.encode(lockScreenWidgetPlacement, forKey: .lockScreenWidgetPlacement)
     }
 
     public init(from decoder: Decoder) throws {
@@ -350,5 +357,9 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         plannedBreaks = try c.tolerantArray(PlannedBreak.self, forKey: .plannedBreaks) ?? d.plannedBreaks
         stats = try c.decodeIfPresent(StatsSettings.self, forKey: .stats) ?? d.stats
         automation = try c.decodeIfPresent(AutomationSettings.self, forKey: .automation) ?? d.automation
+        lockOnBreak = (try? c.decodeIfPresent(LockOnBreak.self, forKey: .lockOnBreak)) ?? d.lockOnBreak
+        toastScreen = (try? c.decodeIfPresent(ScreenPin.self, forKey: .toastScreen)) ?? d.toastScreen
+        lockScreenWidget = (try? c.decodeIfPresent(Bool.self, forKey: .lockScreenWidget)) ?? d.lockScreenWidget
+        lockScreenWidgetPlacement = (try? c.decodeIfPresent(LockScreenWidgetPlacement.self, forKey: .lockScreenWidgetPlacement)) ?? d.lockScreenWidgetPlacement
     }
 }

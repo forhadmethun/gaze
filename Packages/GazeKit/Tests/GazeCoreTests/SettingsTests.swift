@@ -117,7 +117,7 @@ import Testing
     s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]; s.content.longMode = .sequential
     s.sounds.headsUp = .none; s.sounds.breakStart = .file(URL(filePath: "/tmp/a.wav")); s.sounds.breakEnd = .system("Ping"); s.sounds.volume = 0.2
     s.smartPause.calendar = true; s.smartPause.hideCalendarTitles = true; s.smartPause.sharing = true; s.smartPause.sharingApps = ["x.y"]
-    s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false
+    s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false; s.reminders.ripple = false; s.lockOnBreak = .longOnly; s.lockScreenWidget = true; s.lockScreenWidgetPlacement = .abovePicture; s.toastScreen = .pinned(id: "U-1", name: "Studio")
     s.reminders.custom = [Reminder(title: "Water", symbol: "drop", size: .large, interval: 900, sound: .file(URL(filePath: "/tmp/w.wav")), stayUntilTicked: true)]
     s.plannedBreaks = [PlannedBreak(name: "Walk", symbol: "figure.walk", start: DateComponents(hour: 15, minute: 5), duration: 600, days: [1, 7], enabled: false)]
     s.stats.enabled = false; s.stats.appUsage = false; s.stats.websiteBrowsers = ["com.apple.Safari"]; s.stats.retentionDays = 90
@@ -305,4 +305,32 @@ private func decodeSettings(_ json: String) throws -> GazeSettings {
     var s = GazeSettings()
     s.smartPause.sharingApps = [" a.b ", "", "  ", "a.b", "c.d"]
     #expect(s.validated().smartPause.sharingApps == ["a.b", "c.d"])
+}
+
+@Test func rippleDefaultsOnAndDecodesWhenMissing() throws {
+    let old = try JSONDecoder().decode(ReminderSettings.self, from: Data(#"{"resetAfterBreak":false}"#.utf8))
+    #expect(old.ripple == true && old.resetAfterBreak == false)
+    var r = ReminderSettings(); r.ripple = false
+    let back = try JSONDecoder().decode(ReminderSettings.self, from: JSONEncoder().encode(r))
+    #expect(back.ripple == false)
+}
+
+/// Guard test: passes before the change too (tolerant decode of a wrong-typed value).
+@Test func rippleWrongTypeFallsBackToTrue() throws {
+    let r = try JSONDecoder().decode(ReminderSettings.self, from: Data(#"{"ripple":"x","resetAfterBreak":false}"#.utf8))
+    #expect(r.ripple == true && r.resetAfterBreak == false)
+}
+
+@Test func unknownBackgroundFallsBack() throws {
+    let a = try JSONDecoder().decode(GazeSettings.self, from: Data(#"{"appearance":{"background":{"texture":{"_0":"velvet"}},"dim":0.4}}"#.utf8))
+    #expect(a.appearance.background == .animated(.aurora) && a.appearance.dim == 0.4)
+    let b = try JSONDecoder().decode(GazeSettings.self, from: Data(#"{"appearance":{"background":{"texture":{"_0":{"granite":{}}}},"dim":0.4}}"#.utf8))
+    #expect(b.appearance.background == .animated(.aurora) && b.appearance.dim == 0.4)
+}
+
+@Test func textureAndSplitRoundTrip() throws {
+    for b in [BackgroundChoice.texture(.leather(.oxblood)), .split(.cuttingMat), .texture(.brushedMetal)] {
+        var a = AppearanceSettings(); a.background = b
+        #expect(try JSONDecoder().decode(AppearanceSettings.self, from: JSONEncoder().encode(a)).background == b)
+    }
 }

@@ -17,8 +17,8 @@ targets:
   Gaze:
     type: application
     platform: macOS
-    sources: [App/Sources]
-    resources: [App/Resources]
+    # `resources:` is not an XcodeGen key; Resources must be a source path or the catalog and gaze-cli.sh never ship.
+    sources: [App/Sources, App/Resources]
     dependencies:
       - package: GazeKit
         product: GazeCore
@@ -35,6 +35,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: App/Gaze.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) LOCK_MAC"
       configs:
         Debug:
           PRODUCT_BUNDLE_IDENTIFIER: dev.gaze.Gaze.debug
@@ -46,6 +47,8 @@ targets:
           PRODUCT_BUNDLE_IDENTIFIER: dev.gaze.Gaze
           PRODUCT_NAME: Gaze
           GAZE_URL_SCHEME: gaze
+          # Keeps com.apple.security.get-task-allow out of the shipped binary.
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
 schemes:
   Gaze:
     build:

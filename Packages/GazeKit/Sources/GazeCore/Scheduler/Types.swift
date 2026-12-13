@@ -122,6 +122,7 @@ public enum Effect: Equatable, Sendable {
     case playSound(SoundEvent)
     case record(StatsEvent)
     case persist
+    case lockScreen // right after `.startBreak`, once per break
 }
 
 public enum Command: Sendable {

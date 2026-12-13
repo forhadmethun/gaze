@@ -23,6 +23,21 @@ import Testing
         #expect(renderer.nsImage != nil)
     }
 
+    @Test func noteToastRenders() {
+        let model = ToastModel()
+        model.mode = .note("Break finished while you were away")
+        #expect(ImageRenderer(content: ToastView(model: model)).nsImage != nil)
+    }
+
+    @Test func noteIsLowestPriority() {
+        let note = "n"
+        #expect(ToastMode.derive(state: .working, fullShowing: false, autoHidden: false, overtime: nil, note: note) == .note(note))
+        #expect(ToastMode.derive(state: .warning(secondsLeft: 30), fullShowing: true, autoHidden: false, overtime: nil, note: note) == .full)
+        #expect(ToastMode.derive(state: .deferred([.fullscreen(app: "Safari")]), fullShowing: false, autoHidden: false, overtime: 10, note: note)
+                == .overtime(minutes: 10))
+        #expect(ToastMode.derive(state: .deferred([.meeting(app: "Zoom")]), fullShowing: false, autoHidden: false, overtime: nil, note: note) == .hidden)
+    }
+
     @Test func modeFollowsSchedulerState() {
         // Not in a warning: hidden, or the overtime pill.
         #expect(ToastMode.derive(state: .working, fullShowing: true, autoHidden: false, overtime: nil) == .hidden)
