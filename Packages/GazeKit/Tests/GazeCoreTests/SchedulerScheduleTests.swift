@@ -74,9 +74,12 @@ private func startsBreak(_ effects: [Effect]) -> Bool {
 @Test func untilTomorrowUsesNextOfficeStartOrFallback() {
     var s = GazeSettings(); s.officeHours = weekdays9to5
     #expect(pauseUntilTomorrow(now: date("2026-12-18 16:00:00"), settings: s, calendar: berlin) == date("2026-12-21 09:00:00"))
-    #expect(pauseUntilTomorrow(now: date("2026-12-14 08:00:00"), settings: s, calendar: berlin) == date("2026-12-15 09:00:00"))
+    #expect(pauseUntilTomorrow(now: date("2026-12-14 08:00:00"), settings: s, calendar: berlin) == date("2026-12-14 09:00:00"))
+    #expect(pauseUntilTomorrow(now: date("2026-12-14 00:30:00"), settings: s, calendar: berlin) == date("2026-12-14 09:00:00"))
+    #expect(pauseUntilTomorrow(now: date("2026-12-19 08:00:00"), settings: s, calendar: berlin) == date("2026-12-21 09:00:00")) // Saturday
     s.officeHours.enabled = false
     #expect(pauseUntilTomorrow(now: date("2026-12-18 16:00:00"), settings: s, calendar: berlin) == date("2026-12-19 09:00:00"))
+    #expect(pauseUntilTomorrow(now: date("2026-12-18 00:30:00"), settings: s, calendar: berlin) == date("2026-12-18 09:00:00"))
     s.tomorrowFallbackHour = 7
     #expect(pauseUntilTomorrow(now: date("2026-12-18 16:00:00"), settings: s, calendar: berlin) == date("2026-12-19 07:00:00"))
 }

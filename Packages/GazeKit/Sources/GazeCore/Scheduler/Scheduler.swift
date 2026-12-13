@@ -110,8 +110,8 @@ public struct Scheduler: Sendable {
         case .snooze(let seconds):
             fx = snooze(seconds)
         case .skip:
-            guard case .onBreak(let info) = state, canSkip(info) else { return [] }
-            fx = finishBreak(.skipped)
+            guard skipAvailable else { return [] }
+            fx = isOnBreak ? finishBreak(.skipped) : skipNextBreak()
         case .endEarly:
             guard case .onBreak(let info) = state, let at = info.endEarlyAt, info.elapsed >= at else { return [] }
             fx = finishBreak(.endedEarly)
@@ -232,6 +232,32 @@ public struct Scheduler: Sendable {
         }
     }
 
+    // MARK: - Skip
+
+    var isOnBreak: Bool { if case .onBreak = state { true } else { false } }
+
+    /// The menu's Skip: the break in progress if its policy allows, else the next break (never in Hardcore).
+    public var skipAvailable: Bool {
+        switch state {
+        case .onBreak(let info): canSkip(info)
+        case .working, .warning, .countdown, .deferred, .holdingOff: settings.difficulty != .hardcore
+        default: false
+        }
+    }
+
+    /// Skips the coming break as if it had started and been skipped: recorded, cycle advanced, a fresh interval.
+    mutating func skipNextBreak() -> [Effect] {
+        let kind = nextBreakKind
+        let fx = dismissWarning() + [.record(.breakEnded(kind, .skipped, 0))]
+        markBreakEnd(lastMono)
+        lastAway?.undoable = false
+        preCredit = nil
+        if kind == .long { cycleCount = 0 } else { cycleCount += 1 }
+        resetWork()
+        state = .working
+        return fx + updateWorkPhase()
+    }
+
     // MARK: - Snooze (rule 7)
 
     mutating func snooze(_ seconds: TimeInterval) -> [Effect] {
@@ -264,15 +290,17 @@ public struct Scheduler: Sendable {
     }
 
     func makeBreak(_ kind: BreakKind, total: TimeInterval, source: BreakSource) -> BreakInfo {
-        let scheduled = source == .schedule && (kind == .short || kind == .long)
+        // Start now (.ui) is the scheduled break brought forward, so it gets the difficulty's policy; custom breaks stay skippable.
+        let regular = kind == .short || kind == .long
         let skip: SkipPolicy = switch settings.difficulty {
         case .casual: .anytime
         case .balanced: .after(5)
-        case .hardcore: scheduled ? .none : .after(5)
+        case .hardcore: regular ? .none : .after(5)
         }
         return BreakInfo(kind: kind, total: total, remaining: total, skip: skip,
                          endEarlyAt: skip == .none ? nil : 0.8 * total,
-                         snoozable: scheduled && settings.difficulty != .hardcore)
+                         snoozable: source == .schedule && regular && settings.difficulty != .hardcore
+                             && !settings.snoozeOnlyDuringWarning && snoozesRemaining > 0)
     }
 
     func canSkip(_ info: BreakInfo) -> Bool {
@@ -300,7 +328,8 @@ public struct Scheduler: Sendable {
         switch info.kind {
         case .short: cycleCount += 1; resetWork() // skipped breaks advance the counter too
         case .long: cycleCount = 0; resetWork()
-        case .custom, .planned: if outcome.isCredited { resetWork() }
+        case .custom: if outcome.isCredited && info.total >= settings.shortBreak { resetWork() } // a 5 s preview doesn't count
+        case .planned: if outcome.isCredited { resetWork() }
         }
         // resumeWork: an uncredited custom break keeps the old due, which may need the 15 s minimum.
         return thenWork ? fx + resumeWork() : fx

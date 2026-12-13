@@ -15,7 +15,15 @@ public func nextOfficeStart(after: Date, hours: OfficeHours, calendar: Calendar)
 }
 
 /// Rule 10: the next office start on a later calendar day, or tomorrow at the fallback hour without office hours.
+/// Before today's start (office start, or the fallback hour without hours) it means "until this morning".
 public func pauseUntilTomorrow(now: Date, settings: GazeSettings, calendar: Calendar) -> Date {
+    let hours = settings.officeHours
+    let todayStart: Date? = if hours.enabled {
+        hours.days.contains(calendar.component(.weekday, from: now)) ? hours.window(startingOn: now, calendar: calendar)?.lowerBound : nil
+    } else {
+        calendar.date(bySettingHour: settings.tomorrowFallbackHour, minute: 0, second: 0, of: now)
+    }
+    if let todayStart, now < todayStart { return todayStart }
     let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
     if let start = nextOfficeStart(after: tomorrow.addingTimeInterval(-1), hours: settings.officeHours, calendar: calendar) {
         return start

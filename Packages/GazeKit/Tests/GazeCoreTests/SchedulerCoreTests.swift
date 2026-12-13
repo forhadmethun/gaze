@@ -242,4 +242,67 @@ struct SchedulerCoreTests {
         h.scheduler.apply(settings: s, at: h.input)
         #expect(h.scheduler.state == .countdown(3))
     }
+
+    // MARK: - Final review fixes
+
+    @Test func breakPanelSnoozeNeedsSettingAndSnoozesLeft() {
+        var s = GazeSettings.preset(.balanced); s.snoozeOnlyDuringWarning = true
+        var h = Harness(settings: s)
+        #expect(startedBreak(h.advance(1200))?.snoozable == false)
+        var h2 = Harness(settings: .preset(.balanced))
+        h2.advance(1140); h2.send(.snooze(60)); h2.send(.snooze(60)); h2.send(.snooze(60))
+        #expect(h2.scheduler.snoozesRemaining == 0)
+        #expect(startedBreak(h2.advance(240))?.snoozable == false) // each snooze adds 60 s to the due
+    }
+
+    @Test func shortCustomBreakDoesNotResetWork() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(100)
+        h.send(.snooze(300))
+        h.send(.customBreak(5, .demo)); h.advance(5) // a 5 s preview, under the 20 s short break
+        #expect(h.scheduler.activeWorkSeconds == 100); #expect(h.scheduler.snoozesRemaining == 2)
+        h.send(.customBreak(20, .demo)); h.advance(20)
+        #expect(h.scheduler.activeWorkSeconds == 0); #expect(h.scheduler.snoozesRemaining == 3)
+    }
+
+    @Test func startBreakNowUsesDifficultySkipPolicy() {
+        var s = GazeSettings.preset(.balanced); s.difficulty = .hardcore
+        var h = Harness(settings: s); h.advance(100)
+        let b = startedBreak(h.send(.startBreakNow))
+        #expect(b?.skip == SkipPolicy.none); #expect(b?.endEarlyAt == nil)
+        var h2 = Harness(settings: s)
+        #expect(startedBreak(h2.send(.customBreak(120, .ui)))?.skip == .after(5)) // custom stays skippable
+    }
+
+    @Test func skipOutsideBreakSkipsNextBreak() {
+        var h = Harness(settings: .preset(.deepFocus)); h.advance(2650) // warning
+        #expect(h.scheduler.skipAvailable)
+        let e = h.send(.skip)
+        #expect(e.contains(.hideToast))
+        #expect(e.contains(.record(.breakEnded(.short, .skipped, 0))))
+        #expect(e.contains(.persist))
+        #expect(h.scheduler.state == .working); #expect(h.scheduler.secondsUntilDue == 2700)
+        h.send(.skip); h.send(.skip)
+        #expect(h.scheduler.nextBreakKind == .long)
+        #expect(h.send(.skip).contains(.record(.breakEnded(.long, .skipped, 0))))
+        #expect(h.scheduler.nextBreakKind == .short)
+    }
+
+    @Test func skipOutsideBreakIsRefusedInHardcoreAndWhenPaused() {
+        var s = GazeSettings.preset(.balanced); s.difficulty = .hardcore
+        var h = Harness(settings: s); h.advance(100)
+        #expect(!h.scheduler.skipAvailable)
+        #expect(h.send(.skip).isEmpty); #expect(h.scheduler.activeWorkSeconds == 100)
+        var h2 = Harness(settings: .preset(.balanced)); h2.advance(100)
+        h2.send(.pause(.indefinitely))
+        #expect(!h2.scheduler.skipAvailable)
+        #expect(h2.send(.skip).isEmpty)
+        h2.send(.resume); h2.send(.stop)
+        #expect(!h2.scheduler.skipAvailable)
+    }
+
+    @Test func skipAvailableOnBreakFollowsSkipPolicy() {
+        var h = Harness(settings: .preset(.balanced)); h.advance(1200)
+        #expect(!h.scheduler.skipAvailable) // Balanced: wait 5 s
+        h.advance(5); #expect(h.scheduler.skipAvailable)
+    }
 }
