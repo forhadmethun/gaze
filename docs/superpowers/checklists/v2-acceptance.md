@@ -31,3 +31,12 @@ If either is missing, v2 still ships the feature; note it as unverified (see `do
 | Sleep the Mac across a planned break's start, wake inside the window: one prompt (Start now / Snooze 5 / Skip today), no break panel without warning | Release | |
 | Settings, Planned Breaks: Weekdays / Weekends / Every day presets set the weekday chips; chips toggle singly | Release | |
 | A break starting 23:30 for 60 min shows the "Ends after midnight" badge and still runs | Release | |
+
+## Task 9: Website stats (owner)
+
+| Check | Build | Result |
+|---|---|---|
+| Settings, Stats: turning Safari on, then using Safari, prompts for Automation once | Release | |
+| After browsing two sites for a minute, the Stats page lists both domains and no paths (after Task 10 adds the list) | Release | |
+| Denying the Automation prompt shows "Needs permission" with an Open Settings button that opens Privacy & Security, Automation | Release | |
+| Firefox is not offered in the browser list | Release | |

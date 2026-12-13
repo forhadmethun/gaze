@@ -99,3 +99,44 @@ struct StatsTests {
         }
     }
 }
+
+struct WebsiteStatsTests {
+    @Test func domainExtraction() {
+        #expect(siteDomain(fromURL: "https://www.Example.com/a?b") == "example.com")
+        #expect(siteDomain(fromURL: "http://sub.example.co.uk:8080/x") == "sub.example.co.uk")
+        #expect(siteDomain(fromURL: "file:///Users/x") == nil)
+        #expect(siteDomain(fromURL: "https://192.168.1.1/") == nil)
+        #expect(siteDomain(fromURL: "https://[::1]:80/") == nil)
+        #expect(siteDomain(fromURL: "about:blank") == nil)
+        #expect(siteDomain(fromURL: "https://localhost:3000") == nil)
+        #expect(siteDomain(fromURL: "https://www.www.a.com") == "www.a.com")
+        #expect(siteDomain(fromURL: "") == nil)
+        #expect(siteDomain(fromURL: "https://") == nil)
+    }
+
+    @Test func scriptPerBrowser() {
+        #expect(websiteScript(forBundleID: "com.apple.Safari") == #"tell application id "com.apple.Safari" to get URL of front document"#)
+        #expect(websiteScript(forBundleID: "com.google.Chrome") == #"tell application id "com.google.Chrome" to get URL of active tab of front window"#)
+        #expect(websiteScript(forBundleID: "org.mozilla.firefox") == nil)
+        #expect(supportedBrowsers.count == 8)
+    }
+
+    @Test func pollDecision() {
+        let on: Set<String> = ["com.apple.Safari"]
+        #expect(shouldPollWebsite(frontmost: "com.apple.Safari", enabled: on, inFlight: false, sinceLast: 5))
+        #expect(!shouldPollWebsite(frontmost: "com.apple.Safari", enabled: on, inFlight: true, sinceLast: 5))
+        #expect(!shouldPollWebsite(frontmost: "com.apple.Safari", enabled: on, inFlight: false, sinceLast: 4.9))
+        #expect(!shouldPollWebsite(frontmost: "com.google.Chrome", enabled: on, inFlight: false, sinceLast: 9))
+        #expect(!shouldPollWebsite(frontmost: "org.mozilla.firefox", enabled: ["org.mozilla.firefox"], inFlight: false, sinceLast: 9))
+        #expect(!shouldPollWebsite(frontmost: nil, enabled: on, inFlight: false, sinceLast: 9))
+    }
+
+    @Test func errorMapping() {
+        #expect(websitePollOutcome(url: "https://www.a.com/x", errorCode: nil) == .domain("a.com"))
+        #expect(websitePollOutcome(url: "about:blank", errorCode: nil) == .noDomain)
+        #expect(websitePollOutcome(url: nil, errorCode: -600) == .noDomain)
+        #expect(websitePollOutcome(url: nil, errorCode: -1728) == .noDomain)
+        #expect(websitePollOutcome(url: nil, errorCode: -1743) == .needsPermission)
+        #expect(websitePollOutcome(url: nil, errorCode: -1) == .noDomain)
+    }
+}

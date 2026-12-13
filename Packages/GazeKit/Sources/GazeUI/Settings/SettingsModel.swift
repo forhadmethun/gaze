@@ -11,6 +11,9 @@ public struct SettingsActions {
     /// The system's current login-item state (read each time the General page appears).
     public var loginItemRow: () -> LoginItemRow = { .toggle(on: false) }
     public var openLoginItemsSettings: () -> Void = {}
+    /// Browsers whose Automation permission was refused on the last poll.
+    public var websitePermissionNeeded: () -> Set<String> = { [] }
+    public var openAutomationSettings: () -> Void = {}
     public var previewBreak: () -> Void = {}
     /// Bundle ids of apps the user picked, or empty if cancelled.
     public var chooseApps: () -> [String] = { [] }

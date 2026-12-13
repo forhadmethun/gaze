@@ -19,6 +19,7 @@ import os
     private var lastReminderMono = Engine.mono()
     let recorder: StatsRecorder
     private let appUsage = AppUsageTracker()
+    let websites = WebsiteTracker()
     private var lastStatsMono = Engine.mono()
     private var timer: DispatchSourceTimer?
     private var uncleanExits: [Date]
@@ -134,7 +135,8 @@ import os
         let now = Self.mono(), delta = reminderDelta(gap: now - lastStatsMono)
         lastStatsMono = now
         recorder.ongoing = scheduler.ongoingSession
-        recorder.tick(delta: delta, state: scheduler.state, away: scheduler.isAway, frontmostApp: appUsage.frontmost, site: nil, wall: Date()) // site: Task 9
+        let site = settings.stats.enabled ? websites.tick(frontmost: appUsage.frontmost, enabled: settings.stats.websiteBrowsers, mono: now) : nil
+        recorder.tick(delta: delta, state: scheduler.state, away: scheduler.isAway, frontmostApp: appUsage.frontmost, site: site, wall: Date())
     }
 
     /// Reminders count after the scheduler, so they see this tick's state. A planned wait is not a call (Decision 1).
