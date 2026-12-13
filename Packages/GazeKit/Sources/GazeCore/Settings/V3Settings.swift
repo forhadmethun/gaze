@@ -21,3 +21,6 @@ public enum TextureKind: Codable, Hashable, Sendable {
 
 /// Lock the Mac when a scheduled or UI-started short/long break begins.
 public enum LockOnBreak: String, Codable, CaseIterable, Sendable { case off, longOnly, all }
+
+/// Where the lock-screen countdown pill sits (spike, `LOCKSCREEN_WIDGET` builds only).
+public enum LockScreenWidgetPlacement: String, Codable, CaseIterable, Sendable { case underClock, abovePicture }

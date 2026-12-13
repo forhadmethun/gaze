@@ -1,0 +1,20 @@
+/// The "finished while you were away" rule: remembers whether a break was taken in full while the screen was locked.
+/// Lock events can arrive after the break started (lock-on-break), so only the break's end matters, not its start.
+public struct LockNote: Sendable {
+    public static let text = "Break finished while you were away"
+    private var locked = false, finished = false
+
+    public init() {}
+
+    public mutating func screenLocked() { locked = true }
+
+    public mutating func breakEnded(_ outcome: BreakOutcome) {
+        if locked, outcome == .taken { finished = true }
+    }
+
+    /// The note to show now, once per lock.
+    public mutating func screenUnlocked() -> String? {
+        defer { locked = false; finished = false }
+        return locked && finished ? Self.text : nil
+    }
+}

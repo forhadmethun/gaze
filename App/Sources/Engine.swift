@@ -28,6 +28,13 @@ import os
     /// The scheduler state before the batch `run` is handling: every scheduler change flows through `run`, so the last run's end is this run's start.
     private var stateBeforeRun: SchedulerState
     private var timer: DispatchSourceTimer?
+    /// "Finished while you were away": fed by lock events and `.endBreak` effects (separate from the scheduler's away rules).
+    private var lockNote = LockNote()
+    private var screenLocked = false
+    private var breakEndedWhileLocked = false
+    #if LOCKSCREEN_WIDGET
+    private let lockWidget = LockScreenWidget()
+    #endif
     private var uncleanExits: [Date]
     private var lastSave: TimeInterval = 0
     private var napGuard: NSObjectProtocol?
@@ -180,11 +187,31 @@ import os
         shouldPollExpensive = computeShouldPoll()
         let activity = hub.snapshot()
         lastActivity = activity
+        for e in activity.events where e.kind == .lock { screenLocked = true; breakEndedWhileLocked = false; lockNote.screenLocked() }
         let fx = scheduler.tick(input(activity: activity))
         if Self.mono() - lastSave >= snapshotInterval { save(cleanExit: false) }
         run(fx)
+        for e in activity.events where e.kind == .unlock { screenUnlocked() }
+        updateLockWidget()
         tickStats()
         tickReminders(activity) // after the effects: a break that just ended has already hidden its panel
+    }
+
+    private func screenUnlocked() {
+        screenLocked = false
+        if let text = lockNote.screenUnlocked() { runner.showNote(text, for: 6) }
+    }
+
+    /// Spike: the pill shows only during a break, and "Break finished" if it ended while locked.
+    private func updateLockWidget() {
+        #if LOCKSCREEN_WIDGET
+        var text: String?
+        if screenLocked, settings.lockScreenWidget {
+            if case .onBreak(let info) = scheduler.state { text = String(format: "Break %d:%02d", Int(info.remaining) / 60, Int(info.remaining) % 60) }
+            else if breakEndedWhileLocked { text = "Break finished" }
+        }
+        lockWidget.update(text: text, placement: settings.lockScreenWidgetPlacement)
+        #endif
     }
 
     private func tickStats() {
@@ -239,6 +266,10 @@ import os
         stateBeforeRun = scheduler.state
         for case .playSound(let e) in fx { sounds.play(e, settings: settings.sounds, muted: soundsMuted) }
         if fx.contains(where: { if case .endBreak = $0 { true } else { false } }) { reminderClock.breakEnded() }
+        for case .endBreak(let outcome) in fx {
+            lockNote.breakEnded(outcome)
+            if screenLocked { breakEndedWhileLocked = true }
+        }
         if fx.contains(.persist) { save(cleanExit: false) }
         updateNapGuard()
         runner.run(fx)

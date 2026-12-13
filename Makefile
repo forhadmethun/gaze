@@ -1,6 +1,6 @@
 DD = build/DerivedData
 
-.PHONY: gen test run release
+.PHONY: gen test run release run-lockscreen
 
 gen:
 	xcodegen generate
@@ -16,3 +16,8 @@ release: gen
 	xcodebuild -project Gaze.xcodeproj -scheme Gaze -configuration Release -derivedDataPath $(DD) build
 	rm -rf /Applications/Gaze.app
 	cp -R "$(DD)/Build/Products/Release/Gaze.app" /Applications/Gaze.app
+
+# Spike: lock-screen widget build (private SkyLight). Owner only; agents compile it, never launch it.
+run-lockscreen: gen
+	xcodebuild -project Gaze.xcodeproj -scheme Gaze -configuration Debug -derivedDataPath build/DerivedData-lockscreen SWIFT_ACTIVE_COMPILATION_CONDITIONS='$$(inherited) DEBUG LOCK_MAC LOCKSCREEN_WIDGET' build
+	open "build/DerivedData-lockscreen/Build/Products/Debug/Gaze Dev.app"

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// What the toast panel shows: the full heads-up card, the compact pill, or the amber overtime pill.
 public enum ToastMode: Equatable, Sendable {
-    case hidden, full, compact, overtime(minutes: Int), plannedPrompt(PlannedPrompt)
+    case hidden, full, compact, overtime(minutes: Int), plannedPrompt(PlannedPrompt), note(String)
 
     /// The compact pill returns at T−15 s (spec §9).
     public static let compactFrom = 15
@@ -12,14 +12,14 @@ public enum ToastMode: Equatable, Sendable {
     /// Derived from the scheduler state each run, so a missed `showToast` still shows the warning.
     /// `fullShowing`: the 10 s card is up. `autoHidden`: the card already timed out in this warning.
     public static func derive(state: SchedulerState, fullShowing: Bool, autoHidden: Bool, overtime: Int?,
-                              plannedPrompt: PlannedPrompt? = nil) -> ToastMode {
+                              plannedPrompt: PlannedPrompt? = nil, note: String? = nil) -> ToastMode {
         if let plannedPrompt { return .plannedPrompt(plannedPrompt) } // an open prompt outranks every other mode
         let left: Int
         switch state {
         case .warning(let n), .countdown(let n): left = n
         // The overtime pill: only while deferred, never with a hard reason (no pill during a call or a share).
-        case .deferred(let reasons) where !reasons.contains(where: \.isHard): return overtime.map { .overtime(minutes: $0) } ?? .hidden
-        default: return .hidden
+        case .deferred(let reasons) where !reasons.contains(where: \.isHard): return overtime.map { .overtime(minutes: $0) } ?? note.map { .note($0) } ?? .hidden
+        default: return note.map { .note($0) } ?? .hidden // lowest priority: the "finished while you were away" note
         }
         if fullShowing { return .full }
         return !autoHidden || left <= compactFrom ? .compact : .hidden
@@ -87,6 +87,7 @@ public struct ToastView: View {
         case .compact: compact
         case .overtime(let m): overtime(m)
         case .plannedPrompt(let p): prompt(p)
+        case .note(let text): note(text)
         }
     }
 
@@ -156,6 +157,12 @@ public struct ToastView: View {
         .padding(.horizontal, Tokens.space[2]).padding(.vertical, Tokens.space[1])
         .glassSurface(radius: Tokens.controlRadius)
         .accessibilityElement(children: .combine)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, Tokens.space[3]).padding(.vertical, Tokens.space[1])
+            .glassSurface(radius: Tokens.controlRadius)
     }
 
     private func overtime(_ minutes: Int) -> some View {
