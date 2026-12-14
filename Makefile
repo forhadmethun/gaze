@@ -1,6 +1,6 @@
 DD = build/DerivedData
 
-.PHONY: gen test run release run-lockscreen icon dmg
+.PHONY: gen test run release run-lockscreen icon dmg screenshots
 
 gen:
 	xcodegen generate
@@ -22,6 +22,13 @@ icon:
 
 dmg:
 	scripts/make-dmg.sh
+
+# Renders docs/images/*.png offscreen with ImageRenderer (no screen capture, no app launch).
+screenshots:
+	mkdir -p docs/images
+	cd Packages/GazeKit && GAZE_SCREENSHOTS="$(CURDIR)/docs/images" swift test --filter ScreenshotTests
+	sips -Z 1600 docs/images/break-*.png >/dev/null
+	cp App/Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256@2x.png docs/images/icon.png
 
 # Spike: lock-screen widget build (private SkyLight). Owner only; agents compile it, never launch it.
 run-lockscreen: gen
