@@ -14,8 +14,16 @@ public struct StatsView: View {
 
     enum Range: String, CaseIterable { case day = "Day", week = "Week" }
 
+    /// False only for README screenshots: ImageRenderer draws a segmented Picker as a placeholder.
+    var showsRangePicker = true
+
     public init(days: [(key: String, stats: DayStats)], todayScore: Int?, ongoing: Session?, appNames: [String: String] = [:]) {
         self.days = days; self.todayScore = todayScore; self.ongoing = ongoing; self.appNames = appNames
+    }
+
+    init(days: [(key: String, stats: DayStats)], todayScore: Int?, ongoing: Session?, appNames: [String: String] = [:], range: Range, showsRangePicker: Bool) {
+        self.init(days: days, todayScore: todayScore, ongoing: ongoing, appNames: appNames)
+        _range = State(initialValue: range); self.showsRangePicker = showsRangePicker
     }
 
     struct Tiles: Equatable {
@@ -42,8 +50,10 @@ public struct StatsView: View {
         let shown = shown, stats = shown.map(\.stats)
         VStack(spacing: Tokens.space[4]) {
             ScoreRing(score: todayScore)
-            Picker("Range", selection: $range) { ForEach(Range.allCases, id: \.self) { Text($0.rawValue) } }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 200, height: 28)
+            if showsRangePicker {
+                Picker("Range", selection: $range) { ForEach(Range.allCases, id: \.self) { Text($0.rawValue) } }
+                    .pickerStyle(.segmented).labelsHidden().frame(width: 200, height: 28)
+            }
             if Self.isEmpty(days, ongoing: ongoing) {
                 Text("No stats yet. They appear after your first work session.").foregroundStyle(.secondary).padding(.vertical, Tokens.space[4])
             } else {
