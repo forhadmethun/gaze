@@ -1,3 +1,4 @@
+import AppKit
 import CoreMediaIO
 import Foundation
 import GazeCore
@@ -10,12 +11,17 @@ import GazeCore
 
     private let enabled: () -> Bool
     private let ignoreDevices: () -> [String]
-    private var running: [Device] = []
+    var running: [Device] = []
     private var listeners: Set<Key> = []
     private var started = false
+    private var recheck = RecheckGate()
+    private var wakeObserver: NSObjectProtocol?
+    private let now: () -> TimeInterval
     var listenerCount: Int { listeners.count }
 
-    public init(enabled: @escaping () -> Bool, ignoreDevices: @escaping () -> [String]) {
+    public init(enabled: @escaping () -> Bool, ignoreDevices: @escaping () -> [String],
+                now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.now = now
         self.enabled = enabled
         self.ignoreDevices = ignoreDevices
     }
@@ -23,18 +29,25 @@ import GazeCore
     public func start() {
         guard !started else { return }
         started = true
+        // Listeners can die across sleep; re-register them all on wake.
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.resubscribe() }
+        }
         refresh()
     }
 
     /// Removes every listener; the C proc holds an unretained pointer, so this must run before the signal goes away.
     public func stop() {
         started = false
+        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        wakeObserver = nil
         sync([])
         running = []
     }
 
     public func contribute(to activity: inout Activity) {
         guard enabled() else { return }
+        if started, recheck.isDue(now: now()) { refresh() } // a missed notification must not leave a stale reason
         let ignore = ignoreDevices()
         for device in running where !ignore.contains(device.uid) { activity.hardReasons.insert(.camera(device: device.name)) }
     }
@@ -50,8 +63,16 @@ import GazeCore
 
     // MARK: CoreMediaIO
 
+    /// Drops every listener and registers them again (a restarted daemon keeps the ids but forgets the listeners).
+    func resubscribe() {
+        guard started else { return }
+        sync([])
+        refresh()
+    }
+
     fileprivate func refresh() {
         guard started else { return }
+        recheck.mark(now: now())
         let system = CMIOObjectID(kCMIOObjectSystemObject)
         let devices = Self.ids(system, CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices)) ?? []
         var want: Set<Key> = [Key(object: system, selector: CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices))]

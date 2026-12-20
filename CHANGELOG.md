@@ -4,6 +4,12 @@ All notable changes to Gaze are listed here. The format follows [Keep a Changelo
 
 The versions below are the releases described in `docs/superpowers/plans/`. The app's `Info.plist` reported `0.1.0` for the v1 and v2 builds; it reports `3.0.0` from v3.
 
+## [Unreleased]
+
+### Fixed
+
+- Smart Pause no longer stays stuck on "Meeting" or "Camera" after a call ends. The microphone and camera signals were purely event-driven, so a dropped "stopped" notification (across sleep, or when `coreaudiod` or the camera daemon restarts) froze the last "in use" state and the timer never resumed. Both signals now re-read the state every 5 seconds and re-register their listeners on wake.
+
 ## [3.0.0] - 2026-12-14
 
 ### Added
