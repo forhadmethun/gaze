@@ -148,7 +148,7 @@ public struct Scheduler: Sendable {
             fx = snooze(seconds)
         case .skip:
             guard skipAvailable else { return [] }
-            fx = isOnBreak ? finishBreak(.skipped) : skipNextBreak()
+            fx = isOnBreak ? finishBreak(.skipped) : skipNextBreak(wall: input.wall)
         case .endEarly:
             guard case .onBreak(let info) = state, let at = info.endEarlyAt, info.elapsed >= at else { return [] }
             fx = finishBreak(.endedEarly)
@@ -302,9 +302,9 @@ public struct Scheduler: Sendable {
     }
 
     /// Skips the coming break as if it had started and been skipped: recorded, cycle advanced, a fresh interval.
-    mutating func skipNextBreak() -> [Effect] {
+    mutating func skipNextBreak(wall: Date) -> [Effect] {
         let kind = nextBreakKind
-        let today = dayKey(plannedWall, calendar: calendar)
+        let today = dayKey(wall, calendar: calendar) // the command's time: no tick may have run since midnight or a wake
         skipsAhead = (today, (skipsAhead.day == today ? skipsAhead.count : 0) + 1)
         let fx = dismissWarning() + [.record(.breakEnded(kind, .skipped, 0))]
         markBreakEnd(lastMono)

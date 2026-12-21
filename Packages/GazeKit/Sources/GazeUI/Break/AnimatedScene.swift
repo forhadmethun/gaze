@@ -54,12 +54,13 @@ struct AnimatedScene: View {
                                                  center: c, startRadius: 0, endRadius: reach * 0.75))
         for i in 0..<260 {
             let x0 = random(i, 0) * 2 - 1, y0 = random(i, 1) * 2 - 1
-            let z = max(0.03, fract(random(i, 3) - t * (0.012 + random(i, 2) * 0.01))) // 1 far ... 0.03 near
+            let z = 0.03 + 0.97 * fract(random(i, 3) - t * (0.012 + random(i, 2) * 0.01)) // 1 far ... 0.03 near, then wraps
             let p = CGPoint(x: c.x + x0 * reach * 0.075 / z, y: c.y + y0 * reach * 0.075 / z)
             guard rect.insetBy(dx: -4, dy: -4).contains(p) else { continue }
             let r = min(2.6, 0.5 / z) * reach / 1440 + 0.4
             let twinkle = 0.75 + 0.25 * sin(t * (1 + random(i, 4) * 2) + Double(i))
-            let alpha = min(1, (1 - z) * 2.5) * twinkle
+            // Fade in from far and out just before the wrap, so no star snaps back to the centre.
+            let alpha = min(1, (1 - z) * 2.5, (z - 0.03) / 0.04) * twinkle
             let tint = random(i, 5)
             g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)),
                    with: .color(rgb(220 + 35 * tint, 230, 255 - 25 * tint, alpha)))
@@ -81,11 +82,10 @@ struct AnimatedScene: View {
             let r = (1.5 + random(i, 4) * 3.5) * scale
             return (CGPoint(x: x * size.width, y: y * size.height), r, rgb(255, 115 + 90 * random(i, 5), 40, max(alpha, 0)))
         }
-        g.drawLayer { glow in // one blurred pass for the halo, then sharp cores
-            glow.addFilter(.blur(radius: 9 * scale))
-            for (p, r, color) in sparks {
-                glow.fill(Path(ellipseIn: CGRect(x: p.x - 3 * r, y: p.y - 3 * r, width: 6 * r, height: 6 * r)), with: .color(color.opacity(0.55)))
-            }
+        // Halo as a radial gradient per spark: a full-screen blur layer every frame is too costly on a 5K display.
+        for (p, r, color) in sparks {
+            g.fill(Path(ellipseIn: CGRect(x: p.x - 5 * r, y: p.y - 5 * r, width: 10 * r, height: 10 * r)),
+                   with: .radialGradient(Gradient(colors: [color.opacity(0.5), color.opacity(0)]), center: p, startRadius: 0, endRadius: 5 * r))
         }
         for (p, r, color) in sparks {
             g.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)), with: .color(color))

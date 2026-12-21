@@ -54,10 +54,12 @@ extension Scheduler {
     /// Starts from a launch decision. Emits nothing; the first tick shows whatever the restored state needs.
     /// `plannedResolved` comes from the stored snapshot separately: `.abandonBreak` carries none, and a started
     /// planned break is already in it, so an abandoned one stays resolved for its day.
+    /// `stored` is the stored snapshot, if any: safe mode carries none, but its planned and skip-ahead days must survive.
     public init(settings: GazeSettings, calendar: Calendar, now: TickInput, launch: LaunchDecision,
-                plannedResolved: [String: String] = [:]) {
+                stored: SchedulerSnapshot? = nil) {
         self.init(settings: settings, calendar: calendar, now: now)
-        self.plannedResolved = plannedResolved
+        plannedResolved = stored?.plannedResolved ?? [:]
+        skipsAhead = (stored?.skipsAheadDay ?? "", stored?.skipsAhead ?? 0)
         switch launch {
         case .fresh: break
         case .abandonBreak(let s, let outcome): launchEffects = abandon(s, outcome)

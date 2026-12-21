@@ -68,6 +68,18 @@ struct SchedulerCoreTests {
         #expect(h.scheduler.skipsAheadRemaining == 2 && h.scheduler.skipAvailable)
     }
 
+    @Test func skipAheadSurvivesSafeModeAndUsesTheCommandsDay() {
+        var settings = GazeSettings(); settings.skipAheadLimit = 2
+        var h = Harness(settings: settings)
+        h.advance(1); h.send(.skip)
+        let snap = h.scheduler.snapshot(wall: h.clock.wall)
+        let safe = Scheduler(settings: settings, calendar: berlin, now: h.input, launch: .safeMode, stored: snap)
+        #expect(safe.snapshot(wall: h.clock.wall).skipsAhead == 1)
+        // A skip sent after midnight, before any tick, counts for the new day.
+        h.setWall(date("2026-12-15 00:00:01")); h.send(.skip); h.advance(1)
+        #expect(h.scheduler.skipsAheadRemaining == 1)
+    }
+
     @Test func noSkipAheadLimitByDefault() {
         var h = Harness(settings: GazeSettings())
         h.advance(1)
