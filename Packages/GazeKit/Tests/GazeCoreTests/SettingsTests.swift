@@ -117,7 +117,7 @@ import Testing
     s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]; s.content.longMode = .sequential
     s.sounds.headsUp = .none; s.sounds.breakStart = .file(URL(filePath: "/tmp/a.wav")); s.sounds.breakEnd = .system("Ping"); s.sounds.volume = 0.2
     s.smartPause.calendar = true; s.smartPause.hideCalendarTitles = true; s.smartPause.sharing = true; s.smartPause.sharingApps = ["x.y"]
-    s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false; s.reminders.ripple = false; s.lockOnBreak = .longOnly; s.lockScreenWidget = true; s.lockScreenWidgetPlacement = .abovePicture; s.toastScreen = .pinned(id: "U-1", name: "Studio")
+    s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false; s.reminders.ripple = false; s.reminders.combine = true; s.lockOnBreak = .longOnly; s.lockScreenWidget = true; s.lockScreenWidgetPlacement = .abovePicture; s.toastScreen = .pinned(id: "U-1", name: "Studio")
     s.reminders.custom = [Reminder(title: "Water", symbol: "drop", size: .large, interval: 900, sound: .file(URL(filePath: "/tmp/w.wav")), stayUntilTicked: true)]
     s.plannedBreaks = [PlannedBreak(name: "Walk", symbol: "figure.walk", start: DateComponents(hour: 15, minute: 5), duration: 600, days: [1, 7], enabled: false)]
     s.stats.enabled = false; s.stats.appUsage = false; s.stats.websiteBrowsers = ["com.apple.Safari"]; s.stats.retentionDays = 90

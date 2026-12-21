@@ -102,3 +102,26 @@ private func run(_ c: inout ReminderClock, _ n: Int, _ ctx: ReminderContext) -> 
     #expect(ReminderContext.from(state: .deferred([]), away: false, hardReason: true) == ReminderContext(counting: true, blocked: true))
     #expect(ReminderContext.from(state: .warning(secondsLeft: 5), away: false, hardReason: false).blocked == false)
 }
+
+@Test func combineShowsNearlyDueRemindersTogetherAndRestartsThem() {
+    var s = settings(posture: true, blink: true); s.posture.interval = 630; s.combine = true
+    var c = ReminderClock(settings: s)
+    _ = run(&c, 599, on)
+    // Blink is due; posture is 30 s away, inside the 60 s window, so it joins.
+    #expect(c.tick(delta: 1, context: on)?.ids == [Reminder.posture.id, Reminder.blink.id])
+    #expect(c.elapsed(Reminder.posture.id) == 0)
+    #expect(run(&c, 599, on).allSatisfy { $0 == nil })
+}
+
+@Test func withoutCombineNearlyDueShowsOnItsOwn() {
+    var s = settings(posture: true, blink: true); s.posture.interval = 630
+    var c = ReminderClock(settings: s)
+    _ = run(&c, 599, on)
+    #expect(c.tick(delta: 1, context: on)?.ids == [Reminder.blink.id])
+    #expect(run(&c, 29, on).allSatisfy { $0 == nil })
+    #expect(c.tick(delta: 1, context: on)?.ids == [Reminder.posture.id])
+}
+
+@Test func combineWindowIsAMinuteOrAQuarterInterval() {
+    #expect(ReminderClock.combineWindow(1800) == 60 && ReminderClock.combineWindow(120) == 30)
+}

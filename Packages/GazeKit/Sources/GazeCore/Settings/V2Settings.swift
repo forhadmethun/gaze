@@ -60,11 +60,13 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
     public var resetAfterBreak = true
     /// Ripple over the orb when a reminder appears or expands.
     public var ripple = true
+    /// A reminder coming due soon shows with one that is due now, instead of a moment later on its own.
+    public var combine = false
     /// Order = display and sound priority.
     public var all: [Reminder] { [posture, blink] + custom }
     public init() {}
 
-    private enum CodingKeys: String, CodingKey { case posture, blink, custom, resetAfterBreak, ripple }
+    private enum CodingKeys: String, CodingKey { case posture, blink, custom, resetAfterBreak, ripple, combine }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = ReminderSettings()
@@ -73,6 +75,7 @@ public struct ReminderSettings: Codable, Equatable, Sendable {
         custom = try c.tolerantArray(Reminder.self, forKey: .custom) ?? d.custom
         resetAfterBreak = try c.decodeIfPresent(Bool.self, forKey: .resetAfterBreak) ?? d.resetAfterBreak
         ripple = (try? c.decodeIfPresent(Bool.self, forKey: .ripple)) ?? d.ripple
+        combine = (try? c.decodeIfPresent(Bool.self, forKey: .combine)) ?? d.combine
     }
 }
 
