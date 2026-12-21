@@ -243,3 +243,16 @@ import Testing
         #expect(t.longest == 2400 && t.median == 1950)
     }
 }
+
+@MainActor struct AnimatedSceneTests {
+    @Test func randomIsStableAndInRange() {
+        let values = (0..<1000).map { AnimatedScene.random($0, 3) }
+        #expect(values.allSatisfy { $0 >= 0 && $0 < 1 })
+        #expect(values == (0..<1000).map { AnimatedScene.random($0, 3) })
+        #expect(Set(values).count > 990) // spread, not a handful of repeats
+    }
+
+    @Test func onlyTheMeshPresetsHaveMeshColors() {
+        #expect(AnimatedPreset.allCases.filter { $0.meshColors == nil } == [.starfield, .embers, .waves])
+    }
+}

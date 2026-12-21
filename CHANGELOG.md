@@ -9,6 +9,9 @@ The versions below are the releases described in `docs/superpowers/plans/`. The 
 ### Added
 
 - Stats history: arrows above the chart page back one day or week at a time, as far as the oldest kept day with data. A Today button returns to the current period. Past days show their own Screen Score.
+- Skip-ahead limit (Breaks › Skip ahead, off by default): at most N breaks a day may be skipped before they start. The menu shows how many are left.
+- Combine reminders (Reminders, off by default): a reminder due within the next minute shows with the one due now.
+- Three drawn animated backgrounds: Starfield, Embers and Waves. They ignore the blur setting, and show a still frame in the gallery and with Reduce Motion.
 
 ## [3.0.0] - 2026-12-14
 

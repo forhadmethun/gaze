@@ -76,6 +76,17 @@ struct BreaksPage: View {
                 Stepper("At most \(model.settings.maxSnoozes) snoozes per break", value: $model.settings.maxSnoozes, in: 0...10)
                 Toggle("Snooze only during the heads-up", isOn: $model.settings.snoozeOnlyDuringWarning)
             }
+            Section {
+                Toggle("Limit skipping breaks before they start", isOn: Binding(
+                    get: { model.settings.skipAheadLimit != nil },
+                    set: { model.settings.skipAheadLimit = $0 ? 3 : nil }))
+                if let limit = model.settings.skipAheadLimit {
+                    Stepper("At most \(limit) \(limit == 1 ? "skip" : "skips") a day", value: Binding(
+                        get: { model.settings.skipAheadLimit ?? limit }, set: { model.settings.skipAheadLimit = $0 }), in: 0...20)
+                }
+            } header: { Text("Skip ahead") } footer: {
+                Text("Counts skips from the menu bar and Shortcuts. Skipping a break that is already on screen doesn't count.")
+            }
         }
         .formStyle(.grouped)
     }

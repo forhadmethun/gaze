@@ -94,7 +94,7 @@ import os
         self.runner = runner
         uncleanExits = exits
         scheduler = Scheduler(settings: settings, calendar: .autoupdatingCurrent, now: now, launch: decision,
-                              plannedResolved: stored?.snapshot.plannedResolved ?? [:]) // follows time-zone changes (spec §6.12)
+                              stored: stored?.snapshot) // follows time-zone changes (spec §6.12)
         stateBeforeRun = scheduler.state
         save(cleanExit: false)
     }
