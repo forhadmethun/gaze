@@ -35,8 +35,8 @@ extension GradientPreset {
 }
 
 extension AnimatedPreset {
-    /// Nine colours, row by row, for the 3×3 mesh.
-    var meshColors: [Color] {
+    /// Nine colours, row by row, for the 3×3 mesh; nil for the drawn scenes (`AnimatedScene`).
+    var meshColors: [Color]? {
         func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r / 255, green: g / 255, blue: b / 255) }
         return switch self {
         case .aurora: [c(20, 40, 90), c(30, 140, 150), c(40, 60, 130), c(40, 170, 140), c(90, 120, 200), c(110, 70, 170),
@@ -45,6 +45,7 @@ extension AnimatedPreset {
                        c(30, 20, 70), c(120, 60, 170), c(60, 30, 100)]
         case .drift: [c(250, 200, 150), c(240, 150, 150), c(190, 150, 210), c(245, 170, 120), c(220, 120, 160), c(140, 140, 220),
                       c(230, 140, 130), c(170, 110, 190), c(110, 120, 200)]
+        case .starfield, .embers, .waves: nil
         }
     }
 }
@@ -80,7 +81,11 @@ public struct BackgroundView: View {
     @ViewBuilder private var content: some View {
         switch choice {
         case .gradient(let p): gradient(p)
-        case .animated(let p): mesh(p)
+        case .animated(let p):
+            if let colors = p.meshColors { mesh(colors) } else {
+                // No blur: it would smear the particles away.
+                AnimatedScene(preset: p, animate: !thumbnail && !reduceMotion, paused: occluded)
+            }
         case .texture(let k), .split(let k): texture(k) // the split animation is drawn by the break view
         case .wallpaper, .image, .folder:
             if let image {
@@ -137,11 +142,11 @@ public struct BackgroundView: View {
         LinearGradient(colors: p.colors, startPoint: .topLeading, endPoint: .bottomTrailing).blur(radius: blur, opaque: true)
     }
 
-    private func mesh(_ p: AnimatedPreset) -> some View {
+    private func mesh(_ colors: [Color]) -> some View {
         let animate = !thumbnail && !reduceMotion
         return TimelineView(.animation(paused: !animate || occluded)) { ctx in
             MeshGradient(width: 3, height: 3, points: Self.meshPoints(at: animate ? ctx.date.timeIntervalSinceReferenceDate : 0),
-                         colors: p.meshColors)
+                         colors: colors)
         }
         .blur(radius: blur, opaque: true)
     }

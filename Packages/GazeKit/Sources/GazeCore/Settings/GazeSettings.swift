@@ -6,7 +6,7 @@ public enum MenuBarStyle: String, Codable, Sendable { case icon, text, iconAndTe
 public enum MenuBarMode: String, Codable, Sendable { case untilBreak, sinceLastBreak }
 
 public enum GradientPreset: String, Codable, CaseIterable, Sendable { case dawn, lagoon, forest, dusk, ember, slate, mint, plum }
-public enum AnimatedPreset: String, Codable, CaseIterable, Sendable { case aurora, nebula, drift }
+public enum AnimatedPreset: String, Codable, CaseIterable, Sendable { case aurora, nebula, drift, starfield, embers, waves }
 
 public enum BackgroundChoice: Codable, Equatable, Sendable {
     case gradient(GradientPreset), animated(AnimatedPreset), wallpaper, image(URL), folder(URL)
