@@ -2,7 +2,8 @@ import Charts
 import GazeCore
 import SwiftUI
 
-/// The Stats screen (spec §9). `days` is oldest first and ends today; the Week view shows the Monday-first week of its last day.
+/// The Stats screen (spec §9). `days` is oldest first and ends today. The Week view shows Monday-first weeks.
+/// The arrows page back one day or week at a time, as far as the oldest day with data.
 public struct StatsView: View {
     public var days: [(key: String, stats: DayStats)]
     public var todayScore: Int?
@@ -10,6 +11,8 @@ public struct StatsView: View {
     /// Bundle id → display name, resolved by the app. Unknown ids show as themselves.
     public var appNames: [String: String]
     @State private var range = Range.day
+    /// How many days or weeks before the current one are shown; 0 is today or this week.
+    @State private var back = 0
     private let calendar = Calendar.autoupdatingCurrent
 
     enum Range: String, CaseIterable { case day = "Day", week = "Week" }
@@ -42,28 +45,81 @@ public struct StatsView: View {
         ongoing == nil && days.allSatisfy { $0.stats.activeWork == 0 && $0.stats.screenTime == 0 && $0.stats.sessions.isEmpty }
     }
 
-    private var shown: [(key: String, stats: DayStats)] {
-        range == .day ? Array(days.suffix(1)) : weekRollup(days, calendar: calendar)
+    struct Period {
+        var shown: [(key: String, stats: DayStats)]
+        /// An earlier day or week holds data.
+        var canGoBack: Bool
+    }
+
+    static func hasData(_ d: DayStats) -> Bool {
+        d.activeWork > 0 || d.screenTime > 0 || !d.sessions.isEmpty || d.taken + d.skipped + d.natural + d.plannedTaken + d.plannedSkipped > 0
+    }
+
+    /// The day or week `back` steps before the newest day of `days`.
+    static func period(_ days: [(key: String, stats: DayStats)], range: Range, back: Int, calendar: Calendar) -> Period {
+        let shown = range == .day
+            ? (days.indices.contains(days.count - 1 - back) ? [days[days.count - 1 - back]] : [])
+            : weekRollup(days, calendar: calendar, weeksBack: back)
+        // Keys are yyyy-MM-dd, so string order is date order.
+        let oldest = days.first { hasData($0.stats) }?.key
+        return Period(shown: shown, canGoBack: oldest.map { o in shown.first.map { o < $0.key } ?? false } ?? false)
     }
 
     public var body: some View {
-        let shown = shown, stats = shown.map(\.stats)
+        let p = Self.period(days, range: range, back: back, calendar: calendar), stats = p.shown.map(\.stats)
+        // The ongoing session belongs to today, so only the current day or week counts it.
+        let ongoing = back == 0 ? ongoing : nil
         VStack(spacing: Tokens.space[4]) {
-            ScoreRing(score: todayScore)
+            if back == 0 {
+                ScoreRing(score: todayScore)
+            } else if range == .day {
+                ScoreRing(score: stats.first.flatMap { screenScore($0, ongoing: nil) })
+            }
             if showsRangePicker {
                 Picker("Range", selection: $range) { ForEach(Range.allCases, id: \.self) { Text($0.rawValue) } }
                     .pickerStyle(.segmented).labelsHidden().frame(width: 200, height: 28)
+                    .onChange(of: range) { back = 0 }
             }
-            if Self.isEmpty(days, ongoing: ongoing) {
+            if Self.isEmpty(days, ongoing: self.ongoing) {
                 Text("No stats yet. They appear after your first work session.").foregroundStyle(.secondary).padding(.vertical, Tokens.space[4])
             } else {
-                chart(shown)
+                if showsRangePicker { navigator(p) }
+                chart(p.shown)
                 tiles(Self.tiles(days: stats, ongoing: ongoing))
                 usage(topUsage(stats))
             }
         }
         .frame(maxWidth: .infinity)
         .padding(Tokens.space[3])
+    }
+
+    private func navigator(_ p: Period) -> some View {
+        let title = Self.title(p.shown.map(\.key), range: range, back: back, calendar: calendar)
+        return HStack {
+            Button { back += 1 } label: { Image(systemName: "chevron.left").frame(width: 28, height: 28) }
+                .disabled(!p.canGoBack).accessibilityLabel(range == .day ? "Previous day" : "Previous week")
+            Text(title).font(.headline).frame(minWidth: 160).accessibilityAddTraits(.isHeader)
+            Button { back -= 1 } label: { Image(systemName: "chevron.right").frame(width: 28, height: 28) }
+                .disabled(back == 0).accessibilityLabel(range == .day ? "Next day" : "Next week")
+            Button("Today") { back = 0 }.disabled(back == 0)
+        }
+        .buttonStyle(.borderless)
+    }
+
+    /// "Today", "Yesterday", "Mon, Dec 14"; "This week", "Dec 7 – Dec 13". The year shows when it is not this year's.
+    static func title(_ keys: [String], range: Range, back: Int, calendar: Calendar, now: Date = Date()) -> String {
+        if back == 0 { return range == .day ? "Today" : "This week" }
+        if back == 1 && range == .day { return "Yesterday" }
+        let dates = keys.compactMap { date($0, calendar: calendar) }
+        guard let first = dates.first, let last = dates.last else { return "" }
+        func f(_ d: Date, weekday: Bool) -> String {
+            var style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(.autoupdatingCurrent)
+            style.timeZone = calendar.timeZone
+            if weekday { style = style.weekday(.abbreviated) }
+            if calendar.component(.year, from: d) != calendar.component(.year, from: now) { style = style.year() }
+            return d.formatted(style)
+        }
+        return range == .day ? f(first, weekday: true) : "\(f(first, weekday: false)) – \(f(last, weekday: false))"
     }
 
     private struct Point: Identifiable { var day: String, series: String, min: Double; var id: String { day + series } }
@@ -125,11 +181,14 @@ public struct StatsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private static func date(_ key: String, calendar: Calendar) -> Date? {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        return p.count == 3 ? calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) : nil
+    }
+
     /// "Mon" for a stats day key.
     static func label(_ key: String, calendar: Calendar) -> String {
-        let p = key.split(separator: "-").compactMap { Int($0) }
-        guard p.count == 3, let d = calendar.date(from: DateComponents(year: p[0], month: p[1], day: p[2])) else { return key }
-        return d.formatted(.dateTime.weekday(.abbreviated).locale(.autoupdatingCurrent))
+        date(key, calendar: calendar)?.formatted(.dateTime.weekday(.abbreviated).locale(.autoupdatingCurrent)) ?? key
     }
 
     static func duration(_ s: TimeInterval) -> String { QuickLookChips.duration(s) }

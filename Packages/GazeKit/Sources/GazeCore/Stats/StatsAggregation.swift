@@ -1,8 +1,9 @@
 import Foundation
 
-/// The Monday-first week containing the newest day of `days`: seven entries, days with no data empty.
-public func weekRollup(_ days: [(key: String, stats: DayStats)], calendar: Calendar) -> [(key: String, stats: DayStats)] {
-    guard let last = days.last?.key, let date = date(fromKey: last, calendar: calendar) else { return [] }
+/// The Monday-first week containing the newest day of `days`, or the week `weeksBack` before it: seven entries, days with no data empty.
+public func weekRollup(_ days: [(key: String, stats: DayStats)], calendar: Calendar, weeksBack: Int = 0) -> [(key: String, stats: DayStats)] {
+    guard let last = days.last?.key, let newest = date(fromKey: last, calendar: calendar),
+          let date = calendar.date(byAdding: .day, value: -7 * weeksBack, to: newest) else { return [] }
     let sinceMonday = (calendar.component(.weekday, from: date) + 5) % 7
     let byKey = Dictionary(days.map { ($0.key, $0.stats) }, uniquingKeysWith: { $1 })
     return (0..<7).compactMap { i in
