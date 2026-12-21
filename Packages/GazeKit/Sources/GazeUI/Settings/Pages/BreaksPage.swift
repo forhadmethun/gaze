@@ -85,7 +85,7 @@ struct BreaksPage: View {
                         get: { model.settings.skipAheadLimit ?? limit }, set: { model.settings.skipAheadLimit = $0 }), in: 0...20)
                 }
             } header: { Text("Skip ahead") } footer: {
-                Text("Counts skips from the menu, shortcuts and the heads-up. Skipping a break that is already on screen doesn't count.")
+                Text("Counts skips from the menu bar and Shortcuts. Skipping a break that is already on screen doesn't count.")
             }
         }
         .formStyle(.grouped)
