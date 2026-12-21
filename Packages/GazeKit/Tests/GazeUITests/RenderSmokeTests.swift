@@ -210,6 +210,33 @@ import Testing
         #expect(ScoreRing.accessibilityLabel(nil) == "Screen Score not yet available. After 30 min of work")
     }
 
+    @Test func periodPagesBackToTheOldestDayWithData() {
+        let cal = Calendar(identifier: .gregorian)
+        // Empty Thu 03, data Fri 04, empty days, data Wed 16 (today).
+        let days = (3...16).map { d -> (key: String, stats: DayStats) in
+            let k = String(format: "2026-12-%02d", d); return d == 4 || d == 16 ? day(k) : (k, DayStats())
+        }
+        let today = StatsView.period(days, range: .day, back: 0, calendar: cal)
+        #expect(today.shown.map(\.key) == ["2026-12-16"] && today.canGoBack)
+        let oldest = StatsView.period(days, range: .day, back: 12, calendar: cal)
+        #expect(oldest.shown.map(\.key) == ["2026-12-04"] && !oldest.canGoBack)
+        #expect(StatsView.period(days, range: .day, back: 99, calendar: cal).shown.isEmpty)
+        let lastWeek = StatsView.period(days, range: .week, back: 1, calendar: cal)
+        #expect(lastWeek.shown.first?.key == "2026-12-07" && lastWeek.canGoBack)
+        #expect(!StatsView.period(days, range: .week, back: 2, calendar: cal).canGoBack) // week of Nov 30 holds Dec 04
+        #expect(!StatsView.period([day("2026-12-16")], range: .day, back: 0, calendar: cal).canGoBack)
+    }
+
+    @Test func periodTitles() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 16))!
+        func t(_ k: [String], _ r: StatsView.Range, _ b: Int) -> String { StatsView.title(k, range: r, back: b, calendar: cal, now: now) }
+        #expect(t(["2026-12-16"], .day, 0) == "Today" && t(["2026-12-15"], .day, 1) == "Yesterday")
+        #expect(t([], .week, 0) == "This week")
+        #expect(t(["2026-12-10"], .day, 6).contains("10") && !t(["2026-12-10"], .day, 6).contains("2026"))
+        #expect(t(["2025-12-29", "2026-01-04"], .week, 2).contains("2025"))
+    }
+
     @Test func tilesSumTheShownDays() {
         let t = StatsView.tiles(days: [day("2026-12-12").stats, day("2026-12-13").stats], ongoing: nil)
         #expect(t.taken == 6 && t.skipped == 2 && t.natural == 2 && t.screenTime == 8640)

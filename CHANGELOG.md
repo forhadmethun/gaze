@@ -4,6 +4,12 @@ All notable changes to Gaze are listed here. The format follows [Keep a Changelo
 
 The versions below are the releases described in `docs/superpowers/plans/`. The app's `Info.plist` reported `0.1.0` for the v1 and v2 builds; it reports `3.0.0` from v3.
 
+## [Unreleased]
+
+### Added
+
+- Stats history: arrows above the chart page back one day or week at a time, as far as the oldest kept day with data. A Today button returns to the current period. Past days show their own Screen Score.
+
 ## [3.0.0] - 2026-12-14
 
 ### Added
