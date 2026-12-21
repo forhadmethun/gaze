@@ -123,6 +123,7 @@ import Testing
     s.stats.enabled = false; s.stats.appUsage = false; s.stats.websiteBrowsers = ["com.apple.Safari"]; s.stats.retentionDays = 90
     s.automation.hooks = [Hook(trigger: .breakSnooze, action: .appleScript("beep"), enabled: false), Hook(action: .shortcut("S")), Hook(action: .shell("echo"))]
     s.automation.hotKeys = [.snooze: KeyChord(keyCode: 1, modifiers: 0x900)]
+    s.skipAheadLimit = 4
     // Every stored property above differs from the default.
     for (x, y) in [(Mirror(reflecting: s), Mirror(reflecting: GazeSettings())), (Mirror(reflecting: s.smartPause), Mirror(reflecting: SmartPauseSettings())), (Mirror(reflecting: s.stats), Mirror(reflecting: StatsSettings())), (Mirror(reflecting: s.content), Mirror(reflecting: ContentSettings())), (Mirror(reflecting: s.sounds), Mirror(reflecting: SoundSettings()))] {
         for (a, b) in zip(x.children, y.children) {
