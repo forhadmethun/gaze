@@ -6,7 +6,7 @@ public enum MenuBarStyle: String, Codable, Sendable { case icon, text, iconAndTe
 public enum MenuBarMode: String, Codable, Sendable { case untilBreak, sinceLastBreak }
 
 public enum GradientPreset: String, Codable, CaseIterable, Sendable { case dawn, lagoon, forest, dusk, ember, slate, mint, plum }
-public enum AnimatedPreset: String, Codable, CaseIterable, Sendable { case aurora, nebula, drift }
+public enum AnimatedPreset: String, Codable, CaseIterable, Sendable { case aurora, nebula, drift, starfield, embers, waves }
 
 public enum BackgroundChoice: Codable, Equatable, Sendable {
     case gradient(GradientPreset), animated(AnimatedPreset), wallpaper, image(URL), folder(URL)
@@ -218,6 +218,8 @@ public struct GazeSettings: Codable, Equatable, Sendable {
     public var warnLead: TimeInterval = 60, countdownLead: TimeInterval = 5 // countdownLead is 5 or 10
     public var difficulty: SkipDifficulty = .balanced
     public var snoozeOptions: [TimeInterval] = [60, 300, 900], maxSnoozes = 3, snoozeOnlyDuringWarning = false
+    /// Breaks that may be skipped before they start, per local day; nil is no limit.
+    public var skipAheadLimit: Int? = nil
     public var idleThreshold: TimeInterval = 180, cooldown: TimeInterval = 120
     public var maxSoftDeferral: TimeInterval? = 1800, holdOffCap: TimeInterval = 60
     public var officeHours = OfficeHours.default, tomorrowFallbackHour = 9
@@ -247,6 +249,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         s.snoozeOptions = snoozeOptions.map { max($0, 60) }
         s.countdownLead = countdownLead == 10 ? 10 : 5
         s.maxSnoozes = max(maxSnoozes, 0)
+        s.skipAheadLimit = skipAheadLimit.map { min(max($0, 0), 20) }
         s.idleThreshold = max(idleThreshold, 30)
         s.cooldown = max(cooldown, 0)
         s.holdOffCap = max(holdOffCap, 0)
@@ -289,7 +292,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
     // A new key must also be written in `encode(to:)`; `everyFieldSurvivesEncodeDecode` catches a missed one.
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, preset, workInterval, shortBreak, longBreak, longEvery, warnLead, countdownLead
-        case difficulty, snoozeOptions, maxSnoozes, snoozeOnlyDuringWarning, idleThreshold, cooldown
+        case difficulty, snoozeOptions, maxSnoozes, snoozeOnlyDuringWarning, skipAheadLimit, idleThreshold, cooldown
         case maxSoftDeferral, holdOffCap, officeHours, tomorrowFallbackHour, smartPause
         case menuBarStyle, menuBarMode, hideMenuBarIcon, appearance, content, sounds
         case showOnAllDisplays, launchAtLogin, onboardingDone
@@ -305,6 +308,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         try c.encode(warnLead, forKey: .warnLead); try c.encode(countdownLead, forKey: .countdownLead)
         try c.encode(difficulty, forKey: .difficulty); try c.encode(snoozeOptions, forKey: .snoozeOptions)
         try c.encode(maxSnoozes, forKey: .maxSnoozes); try c.encode(snoozeOnlyDuringWarning, forKey: .snoozeOnlyDuringWarning)
+        try c.encode(skipAheadLimit, forKey: .skipAheadLimit)
         try c.encode(idleThreshold, forKey: .idleThreshold); try c.encode(cooldown, forKey: .cooldown)
         try c.encode(maxSoftDeferral, forKey: .maxSoftDeferral); try c.encode(holdOffCap, forKey: .holdOffCap)
         try c.encode(officeHours, forKey: .officeHours); try c.encode(tomorrowFallbackHour, forKey: .tomorrowFallbackHour)
@@ -335,6 +339,7 @@ public struct GazeSettings: Codable, Equatable, Sendable {
         snoozeOptions = try c.decodeIfPresent([TimeInterval].self, forKey: .snoozeOptions) ?? d.snoozeOptions
         maxSnoozes = try c.decodeIfPresent(Int.self, forKey: .maxSnoozes) ?? d.maxSnoozes
         snoozeOnlyDuringWarning = try c.decodeIfPresent(Bool.self, forKey: .snoozeOnlyDuringWarning) ?? d.snoozeOnlyDuringWarning
+        skipAheadLimit = try c.decodeIfPresent(Int.self, forKey: .skipAheadLimit) ?? d.skipAheadLimit
         idleThreshold = try c.decodeIfPresent(TimeInterval.self, forKey: .idleThreshold) ?? d.idleThreshold
         cooldown = try c.decodeIfPresent(TimeInterval.self, forKey: .cooldown) ?? d.cooldown
         // An explicit null (no cap) is kept; only a missing key takes the default.

@@ -47,16 +47,19 @@ extension Scheduler {
         return SchedulerSnapshot(stateTag: state.phase, activeWork: activeWork, dueAtWork: dueAtWork, cycleCount: cycleCount,
                                  snoozesUsed: snoozesUsed, breakInfo: info, breakElapsed: info?.elapsed,
                                  pausedUntil: paused, savedAt: wall, plannedResolved: plannedResolved,
-                                 sessionWork: sessionWork, sessionTarget: sessionTarget, plannedOnBreak: plannedOnBreak)
+                                 sessionWork: sessionWork, sessionTarget: sessionTarget, plannedOnBreak: plannedOnBreak,
+                                 skipsAheadDay: skipsAhead.day, skipsAhead: skipsAhead.count)
     }
 
     /// Starts from a launch decision. Emits nothing; the first tick shows whatever the restored state needs.
     /// `plannedResolved` comes from the stored snapshot separately: `.abandonBreak` carries none, and a started
     /// planned break is already in it, so an abandoned one stays resolved for its day.
+    /// `stored` is the stored snapshot, if any: safe mode carries none, but its planned and skip-ahead days must survive.
     public init(settings: GazeSettings, calendar: Calendar, now: TickInput, launch: LaunchDecision,
-                plannedResolved: [String: String] = [:]) {
+                stored: SchedulerSnapshot? = nil) {
         self.init(settings: settings, calendar: calendar, now: now)
-        self.plannedResolved = plannedResolved
+        plannedResolved = stored?.plannedResolved ?? [:]
+        skipsAhead = (stored?.skipsAheadDay ?? "", stored?.skipsAhead ?? 0)
         switch launch {
         case .fresh: break
         case .abandonBreak(let s, let outcome): launchEffects = abandon(s, outcome)
@@ -74,6 +77,7 @@ extension Scheduler {
     private mutating func abandon(_ s: SchedulerSnapshot, _ outcome: BreakOutcome) -> [Effect] {
         sessionWork = s.sessionWork ?? s.activeWork
         sessionTarget = s.sessionTarget ?? (sessionWork > 0 ? settings.workInterval : nil)
+        skipsAhead = (s.skipsAheadDay ?? "", s.skipsAhead ?? 0)
         guard let info = s.breakInfo else { return [] } // a warning, countdown or hold-off: no break ran
         var fx: [Effect] = [.record(.breakEnded(info.kind, outcome, s.breakElapsed ?? info.elapsed))]
         if info.kind == .planned, let id = s.plannedOnBreak { fx.append(.record(.planned(id, outcome.isCredited ? .taken : .skipped))) }
@@ -89,6 +93,7 @@ extension Scheduler {
         dueAtWork = s.dueAtWork
         cycleCount = s.cycleCount
         snoozesUsed = s.snoozesUsed
+        skipsAhead = (s.skipsAheadDay ?? "", s.skipsAhead ?? 0)
         switch s.stateTag {
         case "stopped": state = .stopped
         case "safeMode": state = .safeMode

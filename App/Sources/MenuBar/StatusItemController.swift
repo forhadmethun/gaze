@@ -100,7 +100,8 @@ import GazeCore
         for s in engine.settings.snoozeOptions { snooze.addItem(ClosureMenuItem("\(Int(s / 60)) min") { [engine] in engine.send(.snooze(s)) }) }
         menu.addItem(ClosureMenuItem("Snooze", submenu: snooze))
         // Outside a break this skips the next one; nil action greys the item out (Hardcore, paused, stopped...).
-        menu.addItem(ClosureMenuItem("Skip", action: engine.scheduler.skipAvailable ? { [engine] in engine.send(.skip) } : nil))
+        let left = engine.scheduler.state.phase == "onBreak" ? nil : engine.scheduler.skipsAheadRemaining
+        menu.addItem(ClosureMenuItem(left.map { "Skip (\($0) left today)" } ?? "Skip", action: engine.scheduler.skipAvailable ? { [engine] in engine.send(.skip) } : nil))
         menu.addItem(ClosureMenuItem("Pause", submenu: Self.pauseMenu(engine)))
         menu.addItem(Self.presentingItem(engine))
         return menu

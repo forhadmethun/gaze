@@ -47,6 +47,46 @@ struct SchedulerCoreTests {
         #expect(h.scheduler.nextBreakKind == .short)
     }
 
+    @Test func skipAheadLimitPerDaySurvivesRelaunchAndResetsTomorrow() {
+        var settings = GazeSettings(); settings.skipAheadLimit = 2
+        var h = Harness(settings: settings)
+        h.advance(1)
+        #expect(h.scheduler.skipsAheadRemaining == 2)
+        #expect(h.send(.skip).contains { if case .record(.breakEnded(_, .skipped, 0)) = $0 { true } else { false } })
+        #expect(!h.send(.skip).isEmpty && h.scheduler.skipsAheadRemaining == 0)
+        #expect(!h.scheduler.skipAvailable && h.send(.skip).isEmpty)
+        // A break already on screen can still be skipped (Balanced: after 5 s).
+        h.advance(1200); h.advance(5)
+        #expect(h.scheduler.skipAvailable)
+        // The count survives a relaunch the same day.
+        let snap = h.scheduler.snapshot(wall: h.clock.wall)
+        let restored = Scheduler(settings: settings, calendar: berlin, now: h.input, launch: .restore(snap))
+        #expect(restored.skipsAheadRemaining == 0)
+        // The next day starts fresh.
+        h.advance(30)
+        h.setWall(date("2026-12-15 09:00:00")); h.advance(1)
+        #expect(h.scheduler.skipsAheadRemaining == 2 && h.scheduler.skipAvailable)
+    }
+
+    @Test func skipAheadSurvivesSafeModeAndUsesTheCommandsDay() {
+        var settings = GazeSettings(); settings.skipAheadLimit = 2
+        var h = Harness(settings: settings)
+        h.advance(1); h.send(.skip)
+        let snap = h.scheduler.snapshot(wall: h.clock.wall)
+        let safe = Scheduler(settings: settings, calendar: berlin, now: h.input, launch: .safeMode, stored: snap)
+        #expect(safe.snapshot(wall: h.clock.wall).skipsAhead == 1)
+        // A skip sent after midnight, before any tick, counts for the new day.
+        h.setWall(date("2026-12-15 00:00:01")); h.send(.skip); h.advance(1)
+        #expect(h.scheduler.skipsAheadRemaining == 1)
+    }
+
+    @Test func noSkipAheadLimitByDefault() {
+        var h = Harness(settings: GazeSettings())
+        h.advance(1)
+        for _ in 0..<5 { #expect(!h.send(.skip).isEmpty) }
+        #expect(h.scheduler.skipsAheadRemaining == nil)
+    }
+
     @Test func snoozeLimitAndRestartedWarning() {
         var h = Harness(settings: .preset(.balanced)); h.advance(1140)
         let s = h.send(.snooze(300)); #expect(h.scheduler.secondsUntilDue == 360)

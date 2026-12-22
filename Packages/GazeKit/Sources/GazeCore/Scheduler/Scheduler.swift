@@ -21,6 +21,8 @@ public struct Scheduler: Sendable {
     var sessionTarget: TimeInterval? // the work interval when the session's first work was counted
     var cycleCount = 0 // short breaks (taken or skipped) since the last long break
     var snoozesUsed = 0
+    /// Breaks skipped before they started, on `day` (a `dayKey`); counted against `settings.skipAheadLimit`.
+    var skipsAhead: (day: String, count: Int) = ("", 0)
     var lastMono: TimeInterval
     var pauseEndMono: TimeInterval? // timed pauses expire on monotonic time; `paused(until:)` is for display
     // Away (rules 1, 2, 13): see Scheduler+Away.swift
@@ -69,6 +71,10 @@ public struct Scheduler: Sendable {
     }
     public var activeWorkSeconds: TimeInterval { activeWork }
     public var snoozesRemaining: Int { max(0, settings.maxSnoozes - snoozesUsed) }
+    /// Skips ahead left today; nil when there is no limit. "Today" is the day of the last tick.
+    public var skipsAheadRemaining: Int? {
+        settings.skipAheadLimit.map { max(0, $0 - (skipsAhead.day == dayKey(plannedWall, calendar: calendar) ? skipsAhead.count : 0)) }
+    }
 
     public mutating func tick(_ input: TickInput) -> [Effect] {
         let prev = lastMono
@@ -119,7 +125,7 @@ public struct Scheduler: Sendable {
     }
 
     public mutating func handle(_ command: Command, at input: TickInput) -> [Effect] {
-        let before = (state, dueAtWork, snoozesUsed, plannedResolved)
+        let before = (state, dueAtWork, snoozesUsed, plannedResolved, skipsAhead.count)
         var fx: [Effect] = []
         switch command {
         case .startBreakNow:
@@ -142,7 +148,7 @@ public struct Scheduler: Sendable {
             fx = snooze(seconds)
         case .skip:
             guard skipAvailable else { return [] }
-            fx = isOnBreak ? finishBreak(.skipped) : skipNextBreak()
+            fx = isOnBreak ? finishBreak(.skipped) : skipNextBreak(wall: input.wall)
         case .endEarly:
             guard case .onBreak(let info) = state, let at = info.endEarlyAt, info.elapsed >= at else { return [] }
             fx = finishBreak(.endedEarly)
@@ -174,7 +180,7 @@ public struct Scheduler: Sendable {
             fx = handlePlanned(command, at: input)
         }
         fx += flushDeferral()
-        if (state, dueAtWork, snoozesUsed, plannedResolved) != before { fx.append(.persist) }
+        if (state, dueAtWork, snoozesUsed, plannedResolved, skipsAhead.count) != before { fx.append(.persist) }
         return fx
     }
 
@@ -290,14 +296,16 @@ public struct Scheduler: Sendable {
     public var skipAvailable: Bool {
         switch state {
         case .onBreak(let info): canSkip(info)
-        case .working, .warning, .countdown, .deferred, .holdingOff: settings.difficulty != .hardcore
+        case .working, .warning, .countdown, .deferred, .holdingOff: settings.difficulty != .hardcore && skipsAheadRemaining != 0
         default: false
         }
     }
 
     /// Skips the coming break as if it had started and been skipped: recorded, cycle advanced, a fresh interval.
-    mutating func skipNextBreak() -> [Effect] {
+    mutating func skipNextBreak(wall: Date) -> [Effect] {
         let kind = nextBreakKind
+        let today = dayKey(wall, calendar: calendar) // the command's time: no tick may have run since midnight or a wake
+        skipsAhead = (today, (skipsAhead.day == today ? skipsAhead.count : 0) + 1)
         let fx = dismissWarning() + [.record(.breakEnded(kind, .skipped, 0))]
         markBreakEnd(lastMono)
         lastAway?.undoable = false

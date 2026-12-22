@@ -28,6 +28,8 @@ struct RemindersPage: View {
             Section {
                 Toggle("Reset timers after each break", isOn: $model.settings.reminders.resetAfterBreak)
                 Toggle("Ripple when a reminder appears", isOn: $model.settings.reminders.ripple)
+                Toggle("Combine reminders due around the same time", isOn: $model.settings.reminders.combine)
+                    .help("A reminder due within the next minute shows together with the one due now.")
                 Text("Reminders pause while you're away, in a break or in a call, and show together afterwards.")
                     .font(.caption).foregroundStyle(.secondary)
             }

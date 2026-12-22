@@ -269,7 +269,7 @@ struct SchedulerPlannedTests {
         let snap = try JSONDecoder().decode(SchedulerSnapshot.self, from: data)
         var h2 = Harness(settings: settings(), wall: date("2026-12-14 10:31:00"))
         h2.scheduler = Scheduler(settings: settings(), calendar: berlin, now: h2.input, launch: .restore(snap),
-                                 plannedResolved: snap.plannedResolved ?? [:])
+                                 stored: snap)
         let e = h2.advance(540) // through 10:40:00
         // The regular break may run (skip today sends it to a 15 s warning); the planned one never starts again.
         #expect(starts(e, .planned).isEmpty && prompts(e).isEmpty)
@@ -282,7 +282,7 @@ struct SchedulerPlannedTests {
         #expect(decision == .abandonBreak(stored.snapshot, .skipped))
         var h2 = Harness(settings: settings(), wall: date("2026-12-14 10:32:00"))
         h2.scheduler = Scheduler(settings: settings(), calendar: berlin, now: h2.input, launch: decision,
-                                 plannedResolved: stored.snapshot.plannedResolved ?? [:])
+                                 stored: stored.snapshot)
         #expect(plannedRecords(h2.scheduler.launchEffects) == [.skipped]) // the quit still records the planned break
         let e = h2.advance(480)
         #expect(starts(e, .planned).isEmpty && prompts(e).isEmpty)

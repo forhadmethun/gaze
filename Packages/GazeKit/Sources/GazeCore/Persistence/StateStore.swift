@@ -18,15 +18,18 @@ public struct SchedulerSnapshot: Codable, Equatable, Sendable {
     public var sessionTarget: TimeInterval?
     /// The planned break in progress, so a quit during it still records its outcome; absent in older files.
     public var plannedOnBreak: UUID?
+    /// Breaks skipped before they started that day; absent in older files.
+    public var skipsAheadDay: String?
+    public var skipsAhead: Int?
     public init(stateTag: String, activeWork: TimeInterval, dueAtWork: TimeInterval, cycleCount: Int, snoozesUsed: Int,
                 breakInfo: BreakInfo?, breakElapsed: TimeInterval?, pausedUntil: Date?, savedAt: Date,
                 plannedResolved: [String: String]? = nil, sessionWork: TimeInterval? = nil, sessionTarget: TimeInterval? = nil,
-                plannedOnBreak: UUID? = nil) {
+                plannedOnBreak: UUID? = nil, skipsAheadDay: String? = nil, skipsAhead: Int? = nil) {
         self.stateTag = stateTag; self.activeWork = activeWork; self.dueAtWork = dueAtWork
         self.cycleCount = cycleCount; self.snoozesUsed = snoozesUsed; self.breakInfo = breakInfo
         self.breakElapsed = breakElapsed; self.pausedUntil = pausedUntil; self.savedAt = savedAt
         self.plannedResolved = plannedResolved; self.sessionWork = sessionWork; self.sessionTarget = sessionTarget
-        self.plannedOnBreak = plannedOnBreak
+        self.plannedOnBreak = plannedOnBreak; self.skipsAheadDay = skipsAheadDay; self.skipsAhead = skipsAhead
     }
 
     /// Only the core fields are required, so an added or dropped field never sends the file to `.bad`.
@@ -45,6 +48,8 @@ public struct SchedulerSnapshot: Codable, Equatable, Sendable {
         sessionWork = try c.decodeIfPresent(TimeInterval.self, forKey: .sessionWork)
         sessionTarget = try c.decodeIfPresent(TimeInterval.self, forKey: .sessionTarget)
         plannedOnBreak = try c.decodeIfPresent(UUID.self, forKey: .plannedOnBreak)
+        skipsAheadDay = try c.decodeIfPresent(String.self, forKey: .skipsAheadDay)
+        skipsAhead = try c.decodeIfPresent(Int.self, forKey: .skipsAhead)
     }
 }
 

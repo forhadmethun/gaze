@@ -24,6 +24,14 @@ struct StatsAggregationTests {
         #expect(week.count == 7 && week[0].stats.activeWork == 5 && week[1].stats == DayStats())
     }
 
+    @Test func weeksBackPicksTheEarlierWeekWhole() {
+        // Newest day Wed 16 Dec; one week back is Mon 07 ... Sun 13, including days after Wed 09.
+        let days = ["2026-12-07", "2026-12-12", "2026-12-16"].map { (key: $0, stats: day(work: 60)) }
+        let week = weekRollup(days, calendar: berlin, weeksBack: 1)
+        #expect(week.first?.key == "2026-12-07" && week.last?.key == "2026-12-13")
+        #expect(week[0].stats.activeWork == 60 && week[5].stats.activeWork == 60 && week[6].stats == DayStats())
+    }
+
     @Test func medianAndLongest() {
         #expect(sessionSummary([]).median == nil && sessionSummary([]).longest == nil)
         let odd = sessionSummary([day(sessions: [600, 3000, 1200])], ongoing: nil)
