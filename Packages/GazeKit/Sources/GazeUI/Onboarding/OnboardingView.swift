@@ -113,7 +113,7 @@ public struct OnboardingView: View {
             title("Breaks wait for you.")
             Text("Gaze holds a break while you're in a call, watching a video, presenting, away from the keyboard or in fullscreen. It picks up again when you're back.")
                 .foregroundStyle(.secondary)
-            Label("No permissions needed. Gaze never asks for Accessibility, Screen Recording or the network.", systemImage: "lock.shield")
+            Label("No permissions needed for this. Gaze stays offline unless you turn on online quotes in Settings.", systemImage: "lock.shield")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

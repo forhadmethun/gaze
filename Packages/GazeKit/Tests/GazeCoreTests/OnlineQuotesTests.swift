@@ -123,6 +123,22 @@ private let portal = Data("<html>Sign in to Wi-Fi</html>".utf8)
         #expect(f.quotes.isEmpty && !fileExists)
     }
 
+    @Test func hidingTheLineKeepsSavedQuotes() async {
+        let s = Server([body([("One", "A")])]), f = fetcher(s)
+        f.tick(on); await f.task?.value
+        var hidden = on; hidden.showEncouragement = false
+        clock.t += 86_400
+        f.tick(hidden)
+        #expect(f.quotes.count == 1 && fileExists && f.task == nil)
+    }
+
+    @Test func switchedOffDeletesAnUnreadableFile() throws {
+        try Data("not json".utf8).write(to: dir.appending(path: "online-quotes.json"))
+        let f = fetcher(Server([]))
+        f.tick(off)
+        #expect(!fileExists)
+    }
+
     @Test func lateResultAfterSwitchingOffIsDropped() async {
         let s = Server([body([("One", "A")])], held: true), f = fetcher(s)
         f.tick(on); let running = f.task

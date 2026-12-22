@@ -9,7 +9,7 @@ Lines come from the sourced sections of Wikiquote; entries marked disputed or mi
 | Determine that the thing can and shall be done, and then we shall find the way. | Abraham Lincoln | 1840s; Speech in the House of Representatives (20 June 1848) | https://en.wikiquote.org/wiki/Abraham_Lincoln |
 | The shell must break before the bird can fly. | Alfred, Lord Tennyson | From The Ancient Sage (1885), line 154 | https://en.wikiquote.org/wiki/Alfred%2C_Lord_Tennyson |
 | There is no joy but calm! | Alfred, Lord Tennyson | The Lotos-Eaters (1832); Choric Song, st. 2 | https://en.wikiquote.org/wiki/Alfred%2C_Lord_Tennyson |
-| For the things we have to learn before we can do, we learn by doing. | Aristotle | Nicomachean Ethics, Book II; Book II, 1103a.33: Cited in: Oxford Dictionary of Scientific Quotations (2005), 21:9 | https://en.wikiquote.org/wiki/Aristotle |
+| What we have to learn to do, we learn by doing. | Aristotle | Nicomachean Ethics, Book II; Book II, 1103a.33: Cited in: Oxford Dictionary of Scientific Quotations (2005), 21:9. Translated for Gaze | https://en.wikiquote.org/wiki/Aristotle |
 | The best way to lift one's self up is to help someone else. | Booker T. Washington | The Story of My Life and Work, vol. I (1900), ch. XV: Cuban Education and the Chicago Peace Jubilee Address | https://en.wikiquote.org/wiki/Booker_T._Washington |
 | Nothing ever comes to me, that is worth having, except as the result of hard work. | Booker T. Washington | Up From Slavery (1901); Chapter XII: Raising Money | https://en.wikiquote.org/wiki/Booker_T._Washington |
 | I avoid looking forward or backward, and try to keep looking upward. | Charlotte Brontë | 15 January, 1849. As quoted in Elizabeth Gaskell The life of Charlotte Brontë (1870), p. 285 | https://en.wikiquote.org/wiki/Charlotte_Bront%C3%AB |
@@ -53,17 +53,17 @@ Lines come from the sourced sections of Wikiquote; entries marked disputed or mi
 | Sit down in climbing, and hear the pines sing. | John Muir | John of the Mountains, 1938; page 428 | https://en.wikiquote.org/wiki/John_Muir |
 | There is really no such thing as bad weather, only different kinds of good weather. | John Ruskin | Quoted by John Lubbock, 1st Baron Avebury, The Use of Life, chapter IV: "Recreation" (1894) | https://en.wikiquote.org/wiki/John_Ruskin |
 | Endurance is nobler than strength, and patience than beauty. | John Ruskin | The Two Paths (1859); Lecture IV: The Influence of Imagination in Architecture, section 137 | https://en.wikiquote.org/wiki/John_Ruskin |
-| The greater your strength, the quieter your manner. | John Ruskin | Modern Painters (1843-1860); Volume V, part VIII, chapter III (1860) | https://en.wikiquote.org/wiki/John_Ruskin |
-| All of one's life is a music, if one touches the notes rightly and in time. | John Ruskin | The Ethics of the Dust (1875); Lecture IV: The Crystal Orders, section 35 | https://en.wikiquote.org/wiki/John_Ruskin |
+| The greater your strength, the quieter will be your manner. | John Ruskin | Modern Painters, Volume V (1860), Project Gutenberg text 44329 | https://en.wikiquote.org/wiki/John_Ruskin |
+| All one's life is a music, if one touches the notes rightly and in time. | John Ruskin | The Ethics of the Dust, Project Gutenberg text 4701 | https://en.wikiquote.org/wiki/John_Ruskin |
 | Whoever knows that enough is enough will always have enough. | Laozi | Tao Te Ching, Chapter 46. Translated for Gaze | https://en.wikiquote.org/wiki/Laozi |
 | A journey of a thousand miles begins beneath your feet. | Laozi | Tao Te Ching, Chapter 64. Translated for Gaze | https://en.wikiquote.org/wiki/Laozi |
-| Life well spent is long. | Leonardo da Vinci | Notebooks, Jean Paul Richter translation (1883) | https://en.wikiquote.org/wiki/Leonardo_da_Vinci |
+| Life, if well spent, is long. | Leonardo da Vinci | Notebooks, Jean Paul Richter translation (1883), Project Gutenberg text 5000 | https://en.wikiquote.org/wiki/Leonardo_da_Vinci |
 | I'm not afraid of storms, for I'm learning how to sail my ship. | Louisa May Alcott | Little Women (1868); Amy, in Ch. 44 : My Lord and Lady; part of this has sometimes been slightly misquoted as: "I am not afraid of storms, for I am learning how to sail my ship." | https://en.wikiquote.org/wiki/Louisa_May_Alcott |
 | I had a pleasant time with my mind, for it was happy. | Louisa May Alcott | Life, Letters, and Journals. (1898); Early Diary kept at Fruitlands, 1843. | https://en.wikiquote.org/wiki/Louisa_May_Alcott |
 | Give thyself time to learn something new and good, and cease to be whirled around. | Marcus Aurelius | Meditations II.7, George Long translation (1862) | https://en.wikiquote.org/wiki/Marcus_Aurelius |
 | A happy life needs very little. | Marcus Aurelius | Meditations, Book VII; VII, 67. Translated for Gaze | https://en.wikiquote.org/wiki/Marcus_Aurelius |
 | Always do right. This will gratify some people, and astonish the rest. | Mark Twain | To the Young People's Society, Greenpoint Presbyterian Church, Brooklyn (16 February 1901) | https://en.wikiquote.org/wiki/Mark_Twain |
-| Thunder is good, thunder is impressive; but it is lightning that does the work. | Mark Twain | Letter to an Unidentified Person (1908) | https://en.wikiquote.org/wiki/Mark_Twain |
+| Thunder is good, thunder is impressive; but it is the lightning that does the work. | Mark Twain | Letter to an Unidentified Person (1908), Project Gutenberg text 3199 | https://en.wikiquote.org/wiki/Mark_Twain |
 | We are all in the gutter, but some of us are looking at the stars. | Oscar Wilde | Lady Windermere's Fan (1892); Lord Darlington, Act III | https://en.wikiquote.org/wiki/Oscar_Wilde |
 | The mind is not a vessel to be filled, but wood to be kindled. | Plutarch | Moralia. Translated for Gaze | https://en.wikiquote.org/wiki/Plutarch |
 | Every one excels in something in which another fails. | Publilius Syrus | The Moral Sayings of Publius Syrus, a Roman Slave; Maxim 17 | https://en.wikiquote.org/wiki/Publilius_Syrus |
@@ -77,7 +77,6 @@ Lines come from the sourced sections of Wikiquote; entries marked disputed or mi
 | I have often regretted my speech, never my silence. | Publilius Syrus | The Moral Sayings of Publius Syrus, a Roman Slave; Maxim 1070 | https://en.wikiquote.org/wiki/Publilius_Syrus |
 | Give me health and a day, and I will make the pomp of emperors ridiculous. | Ralph Waldo Emerson | Nature (1836); Beauty | https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson |
 | All the great speakers were bad speakers at first. | Ralph Waldo Emerson | The Conduct of Life (1860); Power | https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson |
-| You can never do a kindness too soon, for you never know how soon it will be too late. | Ralph Waldo Emerson | The Conduct of Life (1860); Culture | https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson |
 | Our chief want in life is somebody who shall make us do what we can. | Ralph Waldo Emerson | The Conduct of Life (1860); Considerations by the Way | https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson |
 | Make yourself necessary to somebody. Do not make life hard to any. | Ralph Waldo Emerson | The Conduct of Life (1860); Considerations by the Way | https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson |
 | Write it on your heart that every day is the best day in the year. | Ralph Waldo Emerson | Society and Solitude (1870); Works and Days | https://en.wikiquote.org/wiki/Ralph_Waldo_Emerson |
@@ -148,33 +147,23 @@ Lines come from the sourced sections of Wikiquote; entries marked disputed or mi
 | Slowly, slowly, the sour grape turns to honey. | Greek proverb | Original: "Αγάλι-αγάλι γίνεται η αγουρίδα μέλι." | https://en.wikiquote.org/wiki/Greek_proverbs |
 | Mend the small hole, or suffer the big one. | Chinese proverb | Original: 小洞不补，大洞吃苦 | https://en.wikiquote.org/wiki/Chinese_proverbs |
 | A sword's edge comes from grinding, plum blossom's scent from bitter cold. | Chinese proverb | Original: 宝剑锋从磨砺出，梅花香自苦寒来 | https://en.wikiquote.org/wiki/Chinese_proverbs |
-| Ten thousand books are not worth a journey of ten thousand miles. | Chinese proverb | Original: | https://en.wikiquote.org/wiki/Chinese_proverbs |
-| When the wind changes, some build walls and some build windmills. | Chinese proverb | Original: ， ， | https://en.wikiquote.org/wiki/Chinese_proverbs |
-| Today's work, finish today. | Chinese proverb | Original: ， | https://en.wikiquote.org/wiki/Chinese_proverbs |
-| The teacher opens the door. You walk through it yourself. | Chinese proverb | Original: ， | https://en.wikiquote.org/wiki/Chinese_proverbs |
+| Ten thousand books are not worth a journey of ten thousand miles. | Chinese proverb | Original: 讀萬卷書不如行萬裡路 | https://en.wikiquote.org/wiki/Chinese_proverbs |
+| The teacher opens the door. You walk through it yourself. | Chinese proverb | Original: 師傅領進門，修行在個人 | https://en.wikiquote.org/wiki/Chinese_proverbs |
 | Think three times, then act. | Chinese proverb | Original: 三思而后行 | https://en.wikiquote.org/wiki/Chinese_proverbs |
-| A share of ploughing brings a share of harvest. | Chinese proverb | Original: ， | https://en.wikiquote.org/wiki/Chinese_proverbs |
+| A share of ploughing brings a share of harvest. | Chinese proverb | Original: 一分耕耘，一分收穫 | https://en.wikiquote.org/wiki/Chinese_proverbs |
 | Everything has its time. | Swedish proverb | Original: Allt/allting/var sak har sin tid. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| To dare is to lose your foothold for a moment. Not to dare is to lose yourself. | Swedish proverb | Original: Att våga är att tappa fotfästet en stund, att inte våga är att förlora sig själv. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Who dares, wins. | Swedish proverb | Original: Den som vågar han vinner. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Who waits for something good never waits too long. | Swedish proverb | Original: Den som väntar på något gott, väntar aldrig för länge. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| What matters most is not to win, but to fight well. | Swedish proverb | Original: Det viktigaste är inte att vinna, utan att kämpa väl. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | It is never too late. | Swedish proverb | Original: Det är aldrig för sent. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| Better to hear the string that broke than never to draw the bow. | Swedish proverb | Original: Det är skönare lyss till den sträng som brast än att aldrig spänna en båge. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Drops can hollow the stone. | Swedish proverb | Original: Droppen kan urholka stenen. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | After rain comes sunshine. | Swedish proverb | Original: Efter regn kommer solsken. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | A clenched fist can neither give nor take. | Swedish proverb | Original: En knuten näve kan varken ge eller ta. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| A hearty laugh lengthens your life. | Swedish proverb | Original: Ett gott skratt förlänger livet. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| Dig where you stand. | Swedish proverb | Original: Gräv där du står. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| Do it again; correctly this time. | Swedish proverb | Original: Gör om, gör rätt. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Nothing bad comes without something good. | Swedish proverb | Original: Inget ont som inte har något gott med sig. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Don't complain about the lack of wind. Learn to sail. | Swedish proverb | Original: Klaga inte över för lite vind - lär dig segla. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| Insight is worth more than gold. | Swedish proverb | Original: Lärdom är mer värt än guld. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | You learn as long as you live. | Swedish proverb | Original: Man lär så länge man lever. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | The morning hour has gold in its mouth. | Swedish proverb | Original: Morgonstund har guld i mund. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Small crumbs are bread too. | Swedish proverb | Original: Små smulor är också bröd. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Adversity exists to be overcome. | Swedish proverb | Original: Svårigheter finns till för att övervinnas. | https://en.wikiquote.org/wiki/Swedish_proverbs |
-| Patience is the art of hoping. | Swedish proverb | Original: Tålamod är konsten att hoppas. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Even the best can make mistakes. | Swedish proverb | Original: Även den bäste/mästaren kan fela. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Even the sun has its spots. | Swedish proverb | Original: Även solen har sina fläckar. | https://en.wikiquote.org/wiki/Swedish_proverbs |
 | Practice gives skill. | Swedish proverb | Original: Övning ger färdighet. | https://en.wikiquote.org/wiki/Swedish_proverbs |
@@ -208,20 +197,17 @@ Lines come from the sourced sections of Wikiquote; entries marked disputed or mi
 | Listen to people, but keep your own wits. | Polish proverb | Original: Ludzi słuchaj, a swój rozum miej. | https://en.wikiquote.org/wiki/Polish_proverbs |
 | Patience grows roses. | Hungarian proverb | Original: A türelem rózsát terem. | https://en.wikiquote.org/wiki/Hungarian_proverbs |
 | Everyone is the blacksmith of their own fortune. | Hungarian proverb | Original: Mindenki a maga szerencséjének kovácsa. | https://en.wikiquote.org/wiki/Hungarian_proverbs |
-| Even a blind hen finds a grain. | Hungarian proverb | Original: Vak tyúk is talál szemet. | https://en.wikiquote.org/wiki/Hungarian_proverbs |
 | To begin is easy, to persist is an art. | German proverb | Original: Anfangen ist leicht, beharren eine Kunst. | https://en.wikiquote.org/wiki/German_proverbs |
 | A steady drip carves the stone. | German proverb | Original: Steter Tropfen höhlt den Stein. | https://en.wikiquote.org/wiki/German_proverbs |
 | What isn't yet can still become. | German proverb | Original: Was nicht ist, kann noch werden. | https://en.wikiquote.org/wiki/German_proverbs |
 | If you do not tickle yourself, no one else will laugh for you. | German proverb | Original: Wenn du dich nicht selber kitzelst, ein and'rer wird nicht für dich lachen. | https://en.wikiquote.org/wiki/German_proverbs |
 | Step back to take a good leap. | Danish proverb | Original: Hvo som vil gjøre et stort spring, skal gaae vel tilbage. | https://en.wikiquote.org/wiki/Danish_proverbs |
 | It is by forging that one becomes a blacksmith. | French proverb | Original: C'est en forgeant qu'on devient forgeron. | https://en.wikiquote.org/wiki/French_proverbs |
-| The little fish will grow big. | French proverb | Original: Petit poisson deviendra grand. | https://en.wikiquote.org/wiki/French_proverbs |
 | To want to is to be able to. | French proverb | Original: Vouloir, c'est pouvoir. | https://en.wikiquote.org/wiki/French_proverbs |
 | Drop by drop, the stone wears away. | Italian proverb | Original: Goccia a goccia si cava la pietra. | https://en.wikiquote.org/wiki/Italian_proverbs |
 | I'll either find a way or make one. | Latin proverb | Original: Aut inveniam viam aut faciam. | https://en.wikiquote.org/wiki/Latin_proverbs |
 | By teaching, we learn. | Latin proverb | Original: Docendo discimus. | https://en.wikiquote.org/wiki/Latin_proverbs |
 | Hurry slowly. | Latin proverb | Original: Festina lente! | https://en.wikiquote.org/wiki/Latin_proverbs |
-| Rest is the best medicine. | Latin proverb | Original: Optimum medicamentum quies est. | https://en.wikiquote.org/wiki/Latin_proverbs |
 | Where there is harmony, there is victory. | Latin proverb | Original: Ubi concordia, ibi victoria. | https://en.wikiquote.org/wiki/Latin_proverbs |
 | Experience is the best teacher. | Latin proverb | Original: Usus magister est optimus. | https://en.wikiquote.org/wiki/Latin_proverbs |
 | A good beginning makes a good ending. | English proverb | Original: A good beginning makes a good ending. | https://en.wikiquote.org/wiki/English_proverbs |
@@ -235,7 +221,6 @@ Lines come from the sourced sections of Wikiquote; entries marked disputed or mi
 | Little by little and bit by bit. | English proverb | Original: Little by little and bit by bit. | https://en.wikiquote.org/wiki/English_proverbs |
 | Little strokes fell great oaks. | English proverb | Original: Little strokes fell great oaks. | https://en.wikiquote.org/wiki/English_proverbs |
 | Slow and steady wins the race. | English proverb | Original: Slow and steady wins the race. | https://en.wikiquote.org/wiki/English_proverbs |
-| By perseverance the snail reached the ark. | English proverb | Original: By perseverance the snail reached the arc. | https://en.wikiquote.org/wiki/English_proverbs |
 | Nature, time, and patience are three great physicians. | English proverb | Original: Nature, time, and patience are three great physicians. | https://en.wikiquote.org/wiki/English_proverbs |
 | Tomorrow is another day. | English proverb | Original: Tomorrow is another day. | https://en.wikiquote.org/wiki/English_proverbs |
 | You never know what you can do until you try. | English proverb | Original: You never know what you can do until you try. | https://en.wikiquote.org/wiki/English_proverbs |
