@@ -54,6 +54,11 @@ struct AppearancePage: View {
                 orderPicker("Long breaks", $model.settings.content.longMode)
                 Toggle("Include quotes", isOn: $model.settings.content.useQuotes)
                 Toggle("Show break ideas", isOn: $model.settings.content.useIdeas)
+                Toggle("Show encouragement", isOn: $model.settings.content.showEncouragement)
+                Toggle("Fetch new quotes online", isOn: $model.settings.content.fetchQuotesOnline)
+                    .disabled(!model.settings.content.showEncouragement)
+                Text("Once a day, from ZenQuotes. They can see your IP address.").font(.caption).foregroundStyle(.secondary)
+                Link("Inspirational quotes provided by ZenQuotes API", destination: URL(string: "https://zenquotes.io/")!).font(.caption)
                 Text("Nothing repeats until every enabled item has been shown.").font(.caption).foregroundStyle(.secondary)
             }
             StringListEditor(title: "My messages", items: $model.settings.content.myMessages,

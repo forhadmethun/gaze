@@ -16,6 +16,19 @@ import Testing
         #expect(renderer.nsImage != nil)
     }
 
+    /// `BreakText`, not `BreakView`: the break's text is transparent until it appears.
+    @Test func encouragementShowsWhenItFitsAndYieldsWhenItDoesNot() {
+        func png(_ line: Encouragement?, _ w: CGFloat, _ h: CGFloat) -> Data? {
+            let m = BreakViewModel(info: info(.anytime), headline: "Rest", idea: nil, snoozeOptions: [])
+            m.encouragement = line
+            return ImageRenderer(content: BreakText(model: m).frame(width: w, height: h)).nsImage?.tiffRepresentation
+        }
+        let line = Encouragement(text: String(repeating: "word ", count: 17) + "end", by: "Someone", online: true)
+        #expect(png(line, 1440, 900) != nil)
+        #expect(png(line, 1440, 900) != png(nil, 1440, 900))
+        #expect(png(line, 640, 300) == png(nil, 640, 300)) // no room: same as today
+    }
+
     @Test func hardcoreHasNoButtons() {
         #expect(BreakView.visibleButtons(for: info(.none)) == [])
         // .none hides everything, even if a caller set the other fields.
