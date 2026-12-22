@@ -26,7 +26,7 @@ The owner works long hours at a Mac and wants an app that enforces eye and postu
   - automations
 - A best-in-class native look: Liquid Glass on macOS 26+, materials as fallback, SF Pro/SF Rounded, spring animation, light/dark, and Settings with a live preview.
 - Light on resources: under 1% CPU and under 80 MB RAM while working.
-- Fully local: no network, no accounts, no analytics.
+- Fully local: no network, no accounts, no analytics. One exception, off by default: online quotes (`2026-12-22-encouragement-design.md`).
 
 **Non-goals (v1–v3)**
 - iPhone/iPad companion and Live Activities
@@ -457,7 +457,7 @@ LookAway already covers Stretchly's core: mini/long breaks, notification before 
 - **Stats:** `<support>/stats/YYYY-MM-DD.jsonl` (append-only events) + `rollups.json`.
   - `shortcut: no database; move to SQLite if a year of data makes stats slow.`
   - Retention: 365 days (setting).
-- No network code at all. Website stats store **domains only**, never full URLs or titles.
+- No network code, except the online quotes download, which is off by default (`2026-12-22-encouragement-design.md`). Website stats store **domains only**, never full URLs or titles.
 
 ## 12. Testing
 

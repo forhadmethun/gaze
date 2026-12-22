@@ -1,6 +1,7 @@
 import AppKit
 import GazeCore
 import GazeSignals
+import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -10,6 +11,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeys: HotKeyCenter?
     private var pendingURLs: [URL] = []
     private let watchdog = Watchdog()
+    private let quotes = QuoteFetcher(store: OnlineQuotesStore(directory: Paths.support),
+                                      onError: { Logger(category: "quotes").error("online quotes: \($0, privacy: .public)") },
+                                      load: QuoteDownload.load)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let panels = BreakPanelController(watchdog: watchdog)
@@ -39,8 +43,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panels.showOnAllDisplays = { [weak engine] in engine?.settings.showOnAllDisplays ?? true }
         runner.engine = engine
         let statusItem = StatusItemController(engine: engine, openSettings: { [weak self] in self?.showSettings() })
-        runner.onRun = { [weak statusItem, watchdog] in
+        runner.onlineQuotes = { [quotes] in quotes.quotes }
+        runner.onRun = { [weak statusItem, weak engine, watchdog, quotes] in
             watchdog.heartbeat()
+            if let engine { quotes.tick(engine.settings.content) }
             statusItem?.refresh()
             SettingsWindowController.shared.refreshState()
         }

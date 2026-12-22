@@ -20,6 +20,8 @@ import os
     private let pickerStore = PickerStore(directory: Paths.support)
     private lazy var picker = pickerStore.load()
     weak var engine: Engine?
+    /// The quotes fetched so far. Reads memory only: a break never waits for the network.
+    var onlineQuotes: () -> [Encouragement] = { [] }
     /// Called after every run, effects or not: the menu-bar countdown changes each second.
     var onRun: (() -> Void)?
 
@@ -119,12 +121,15 @@ import os
     func forceEmergencyHide() { breakToken += 1; panels.hide(after: .emergency); reminders.setBreakShowing(false) }
 
     private func model(_ info: BreakInfo) -> BreakViewModel {
-        // One headline and idea per break, shared by every screen.
+        // One headline, idea and encouraging line per break, shared by every screen.
         var rng = SystemRandomNumberGenerator()
-        let pick = picker.next(kind: info.kind, content: engine?.settings.content ?? .default, rng: &rng)
+        let content = engine?.settings.content ?? .default
+        let pick = picker.next(kind: info.kind, content: content, rng: &rng)
+        let line = picker.nextEncouragement(content: content, online: onlineQuotes(), rng: &rng)
         do { try pickerStore.save(picker) } catch { log.error("picker save failed: \(error.localizedDescription, privacy: .public)") }
         let model = BreakViewModel(info: info, headline: pick.headline, idea: pick.idea,
                                    snoozeOptions: engine?.settings.snoozeOptions ?? [])
+        model.encouragement = line
         if let a = engine?.settings.appearance {
             model.appearance = a
             if case .folder = a.background {

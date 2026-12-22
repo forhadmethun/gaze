@@ -2,7 +2,7 @@
 
 # Gaze
 
-Gaze is a break reminder that lives in the macOS menu bar. It counts your working time, warns you before a break, and then covers the screen for a short rest. It waits for a good moment: it holds breaks during calls, video, fullscreen apps and games, and it counts time away from the keyboard as a break. It makes no network connections, and all data stays on your Mac.
+Gaze is a break reminder that lives in the macOS menu bar. It counts your working time, warns you before a break, and then covers the screen for a short rest. It waits for a good moment: it holds breaks during calls, video, fullscreen apps and games, and it counts time away from the keyboard as a break. It makes no network connections unless you turn on online quotes, and all your data stays on your Mac.
 
 Design: [docs/superpowers/specs/2026-12-12-gaze-design.md](docs/superpowers/specs/2026-12-12-gaze-design.md). Version history: [CHANGELOG.md](CHANGELOG.md).
 
@@ -134,7 +134,9 @@ All permissions are optional. Gaze asks only when you turn the feature on. A den
 
 ## Privacy
 
-Gaze has no network code. Nothing is sent anywhere. Settings, timer state and stats are stored locally in `~/Library/Application Support/dev.gaze.Gaze/` (Debug build: `dev.gaze.Gaze.debug`). Website stats keep domains only. You can delete all stats from Settings, Stats, or delete that folder.
+Gaze makes no network connections by default. The one exception is Settings, Appearance, "Fetch new quotes online", which is off until you turn it on. Gaze then asks [ZenQuotes](https://zenquotes.io/) for new quotes once a day. It sends no data about you, but ZenQuotes can see your IP address, as any website can. Turning the switch off deletes the saved quotes.
+
+Settings, timer state and stats are stored locally in `~/Library/Application Support/dev.gaze.Gaze/` (Debug build: `dev.gaze.Gaze.debug`). Website stats keep domains only. You can delete all stats from Settings, Stats, or delete that folder.
 
 ## Emergency exits
 
