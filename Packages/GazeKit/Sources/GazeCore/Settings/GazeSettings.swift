@@ -42,9 +42,13 @@ public struct ContentSettings: Codable, Equatable, Sendable {
     public var toastLines: [String]
     public var disabledQuotes: Set<Int> = []
     public var disabledIdeas: Set<Int> = []
+    public var showEncouragement = true
+    public var fetchQuotesOnline = false
     public static let `default` = ContentSettings()
 
     public func mode(for kind: BreakKind) -> PickMode { kind == .long ? longMode : mode }
+    /// The only state in which Gaze may use the network.
+    public var wantsOnlineQuotes: Bool { showEncouragement && fetchQuotesOnline }
 
     public init(myMessages: [String] = [], useQuotes: Bool = true, useIdeas: Bool = true, mode: PickMode = .random,
                 toastLines: [String] = ["Almost time. Your eyes will thank you."]) {
@@ -52,7 +56,7 @@ public struct ContentSettings: Codable, Equatable, Sendable {
         self.mode = mode; self.toastLines = toastLines
     }
 
-    private enum CodingKeys: String, CodingKey { case myMessages, useQuotes, useIdeas, mode, longMode, toastLines, disabledQuotes, disabledIdeas }
+    private enum CodingKeys: String, CodingKey { case myMessages, useQuotes, useIdeas, mode, longMode, toastLines, disabledQuotes, disabledIdeas, showEncouragement, fetchQuotesOnline }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = ContentSettings()
@@ -64,6 +68,8 @@ public struct ContentSettings: Codable, Equatable, Sendable {
         toastLines = try c.decodeIfPresent([String].self, forKey: .toastLines) ?? d.toastLines
         disabledQuotes = try c.decodeIfPresent(Set<Int>.self, forKey: .disabledQuotes) ?? d.disabledQuotes
         disabledIdeas = try c.decodeIfPresent(Set<Int>.self, forKey: .disabledIdeas) ?? d.disabledIdeas
+        showEncouragement = try c.decodeIfPresent(Bool.self, forKey: .showEncouragement) ?? d.showEncouragement
+        fetchQuotesOnline = try c.decodeIfPresent(Bool.self, forKey: .fetchQuotesOnline) ?? d.fetchQuotesOnline
     }
 }
 

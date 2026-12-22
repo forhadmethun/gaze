@@ -25,7 +25,6 @@ Lines come from the sourced sections of Wikiquote; entries marked disputed or mi
 | Whatever you want to make a habit, do it. | Epictetus | Discourses, Book II; II.18.4. Translated for Gaze | https://en.wikiquote.org/wiki/Epictetus |
 | First tell yourself who you want to be. Then do what you do accordingly. | Epictetus | Discourses, Book III; III.23.1. Translated for Gaze | https://en.wikiquote.org/wiki/Epictetus |
 | It is not things that trouble us, but our judgements about things. | Epictetus | The Enchiridion; 5a. Translated for Gaze | https://en.wikiquote.org/wiki/Epictetus |
-| Do not moor a ship to one small anchor, nor a life to a single hope. | Epictetus | Doubtful fragments; Fragment 30 (Oldfather translation). Translated for Gaze | https://en.wikiquote.org/wiki/Epictetus |
 | They are ill discoverers that think there is no land, when they can see nothing but sea. | Francis Bacon | The Advancement of Learning (1605); Book II, vii, 5 | https://en.wikiquote.org/wiki/Francis_Bacon |
 | It's but little good you'll do a-watering the last year's crop. | George Eliot | Adam Bede (1859); Ch. 18 | https://en.wikiquote.org/wiki/George_Eliot |
 | We could never have loved the earth so well if we had had no childhood in it. | George Eliot | The Mill on the Floss (1860); Bk. I, ch. v | https://en.wikiquote.org/wiki/George_Eliot |

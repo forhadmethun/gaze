@@ -8,6 +8,9 @@ public struct MessagePicker: Codable, Equatable, Sendable {
     /// The last pick per pool, kept out of the first pick of a new pass so nothing shows twice in a row.
     var lastHeadline: String?
     var lastIdea: String?
+    /// Optional so a picker file from before these existed still loads.
+    var usedEncouragements: Set<String>?
+    var lastEncouragement: String?
 
     public static let fallbackHeadline = "Look away from the screen."
 
@@ -27,6 +30,18 @@ public struct MessagePicker: Codable, Equatable, Sendable {
         let headline = Self.pick(headlines, used: &usedHeadlines, last: &lastHeadline, mode: mode, rng: &rng) ?? Self.fallbackHeadline
         let ideaText = Self.pick(ideaPool.map(\.text), used: &usedIdeas, last: &lastIdea, mode: mode, rng: &rng)
         return (headline, ideaText.flatMap { t in ideaPool.first { $0.text == t } })
+    }
+
+    /// The encouraging line: bundled lines, plus the fetched ones while the user wants them. Always random.
+    public mutating func nextEncouragement(content: ContentSettings, online: [Encouragement],
+                                           rng: inout some RandomNumberGenerator) -> Encouragement? {
+        guard content.showEncouragement else { return nil }
+        let pool = BundledContent.encouragements + (content.wantsOnlineQuotes ? online : [])
+        let texts = pool.map(\.text)
+        var used = (usedEncouragements ?? []).intersection(texts)
+        let text = Self.pick(texts, used: &used, last: &lastEncouragement, mode: .random, rng: &rng)
+        usedEncouragements = used
+        return pool.first { $0.text == text }
     }
 
     private static func enabled<T>(_ items: [T], _ disabled: Set<Int>) -> [T] {

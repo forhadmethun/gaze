@@ -115,6 +115,7 @@ import Testing
     s.appearance.background = .folder(URL(filePath: "/tmp/pics")); s.appearance.dim = 0.5; s.appearance.blur = 10
     s.content = ContentSettings(myMessages: ["m"], useQuotes: false, useIdeas: false, mode: .sequential, toastLines: ["t"])
     s.content.disabledQuotes = [1]; s.content.disabledIdeas = [2]; s.content.longMode = .sequential
+    s.content.showEncouragement = false; s.content.fetchQuotesOnline = true
     s.sounds.headsUp = .none; s.sounds.breakStart = .file(URL(filePath: "/tmp/a.wav")); s.sounds.breakEnd = .system("Ping"); s.sounds.volume = 0.2
     s.smartPause.calendar = true; s.smartPause.hideCalendarTitles = true; s.smartPause.sharing = true; s.smartPause.sharingApps = ["x.y"]
     s.reminders.posture.enabled = true; s.reminders.blink.interval = 300; s.reminders.resetAfterBreak = false; s.reminders.ripple = false; s.reminders.combine = true; s.lockOnBreak = .longOnly; s.lockScreenWidget = true; s.lockScreenWidgetPlacement = .abovePicture; s.toastScreen = .pinned(id: "U-1", name: "Studio")
