@@ -68,28 +68,13 @@ public struct BreakView: View {
     }
 
     public var body: some View {
-        let info = model.info
-        let left = Int(max(0, info.remaining).rounded(.up))
         ZStack {
             background
-            VStack(spacing: Tokens.space[5]) {
-                if model.welcomeBack {
-                    Text("Welcome back").font(.system(size: 44, weight: .semibold, design: .rounded))
-                } else {
-                    ProgressRing(progress: info.total > 0 ? info.elapsed / info.total : 1,
-                                 label: String(format: "%d:%02d", left / 60, left % 60), size: 220, of: "the break")
-                    Text(model.headline).font(.system(size: 44, weight: .semibold, design: .rounded))
-                        .lineLimit(3).minimumScaleFactor(0.5)
-                    if let idea = model.idea { Label(idea.text, systemImage: idea.symbol).font(.system(size: 20)).foregroundStyle(.secondary)
-                        .lineLimit(2).minimumScaleFactor(0.5) }
-                }
-            }
-            .multilineTextAlignment(.center)
-            .padding(Tokens.space[5])
-            .opacity(appeared ? 1 : 0)
-            .scaleEffect(appeared || reduceMotion ? 1 : 0.98)
+            BreakText(model: model)
+                .opacity(appeared ? 1 : 0)
+                .scaleEffect(appeared || reduceMotion ? 1 : 0.98)
         }
-        .overlay(alignment: .bottom) { if !model.welcomeBack { pills(Self.visibleButtons(for: info)) } }
+        .overlay(alignment: .bottom) { if !model.welcomeBack { pills(Self.visibleButtons(for: model.info)) } }
         .overlay(alignment: .topLeading) { EmergencyTarget(onTrigger: model.onEmergency).padding(Tokens.space[3]) }
         .onAppear {
             withAnimation(.easeOut(duration: 0.6)) { appeared = true }
@@ -138,5 +123,51 @@ public struct BreakView: View {
         }
         .buttonStyle(.plain)
         .glassSurface(radius: Tokens.controlRadius)
+    }
+}
+
+/// The centred column: timer, headline, idea and the encouraging line.
+struct BreakText: View {
+    var model: BreakViewModel
+    /// The buttons' height plus their bottom padding. Kept free above as well, because the column is centred.
+    private static let buttonZone = 32 + Tokens.space[5] * 2
+
+    var body: some View {
+        Group {
+            if model.welcomeBack {
+                Text("Welcome back").font(.system(size: 44, weight: .semibold, design: .rounded))
+            } else if let line = model.encouragement {
+                // Too small a display loses the line, never the timer or the buttons.
+                ViewThatFits(in: .vertical) {
+                    VStack(spacing: Tokens.space[5]) { column; encouragement(line) }.padding(.vertical, Self.buttonZone)
+                    VStack(spacing: Tokens.space[5]) { column }
+                }
+            } else {
+                VStack(spacing: Tokens.space[5]) { column }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(Tokens.space[5])
+    }
+
+    @ViewBuilder private var column: some View {
+        let info = model.info
+        let left = Int(max(0, info.remaining).rounded(.up))
+        ProgressRing(progress: info.total > 0 ? info.elapsed / info.total : 1,
+                     label: String(format: "%d:%02d", left / 60, left % 60), size: 220, of: "the break")
+        Text(model.headline).font(.system(size: 44, weight: .semibold, design: .rounded))
+            .lineLimit(3).minimumScaleFactor(0.5)
+        if let idea = model.idea { Label(idea.text, systemImage: idea.symbol).font(.system(size: 20)).foregroundStyle(.secondary)
+            .lineLimit(2).minimumScaleFactor(0.5) }
+    }
+
+    private func encouragement(_ line: Encouragement) -> some View {
+        VStack(spacing: Tokens.space[1]) {
+            Text(line.display).font(.system(size: 18)).lineLimit(2).minimumScaleFactor(0.5)
+            if let credit = line.credit { Text(credit).font(.system(size: 14)).lineLimit(1).minimumScaleFactor(0.5) }
+        }
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: 760)
+        .accessibilityElement(children: .combine)
     }
 }

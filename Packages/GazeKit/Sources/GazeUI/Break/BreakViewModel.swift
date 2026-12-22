@@ -8,6 +8,8 @@ import Observation
     /// Chosen once per break by `MessagePicker`, shared by every screen.
     public var headline: String
     public var idea: Idea?
+    /// The quiet line under the idea; nil when switched off.
+    public var encouragement: Encouragement?
     public var snoozeOptions: [TimeInterval]
     /// Background, dim and blur. A folder is already resolved to one image by the app.
     public var appearance = AppearanceSettings()

@@ -20,6 +20,7 @@ public struct Idea: Codable, Equatable, Hashable, Sendable {
 public enum BundledContent {
     public static let quotes: [String] = load("quotes")
     public static let ideas: [Idea] = load("ideas")
+    public static let encouragements: [Encouragement] = load("encouragements")
 
     private static func load<T: Decodable>(_ name: String) -> [T] {
         guard let url = Bundle.module.url(forResource: name, withExtension: "json"),

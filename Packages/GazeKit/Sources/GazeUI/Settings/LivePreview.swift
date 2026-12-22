@@ -47,6 +47,9 @@ struct LivePreview: View {
         let m = BreakViewModel(info: info, headline: "Rest your eyes", idea: Idea(text: "Look at something 20 feet away.", symbol: "eye"),
                                snoozeOptions: settings.snoozeOptions)
         m.appearance = settings.appearance
+        if settings.content.showEncouragement {
+            m.encouragement = Encouragement(text: "Fall seven times, stand up eight.", by: "Japanese proverb")
+        }
         return m
     }
 
