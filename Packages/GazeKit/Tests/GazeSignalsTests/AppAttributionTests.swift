@@ -54,6 +54,12 @@ struct AppAttributionTests {
         #expect(MicrophoneSignal.meetingApps(users, ignore: []).count == 4)
     }
 
+    @Test func heySiriListenerIsNeverAMeeting() {
+        let siri = MicrophoneSignal.User(ids: ["com.apple.CoreSpeech"], name: "corespeechd")
+        let zoom = MicrophoneSignal.User(ids: ["us.zoom.xos"], name: "zoom.us")
+        #expect(MicrophoneSignal.meetingApps([siri, zoom], ignore: []) == ["zoom.us"])
+    }
+
     @Test func prefixMatchesCarryTheAppsBundleID() {
         func id(_ raw: String, browser: String? = nil, browserID: String? = nil) -> String? {
             AppAttribution.attribute(bundleID: raw, pid: 900, frontmostWebKitBrowser: browser, frontmostWebKitBrowserID: browserID,

@@ -53,8 +53,12 @@ import GazeCore
         for app in Self.meetingApps(users, ignore: ignore()) { activity.hardReasons.insert(.meeting(app: app)) }
     }
 
+    /// "Hey Siri" (`corespeechd`) opens the mic for a few seconds whenever the speakers play a sound, so Gaze's own
+    /// break-start sound looked like a call and ended the break. Never a meeting, whatever the user's ignore list says.
+    nonisolated static let systemListeners: Set<String> = ["com.apple.CoreSpeech"]
+
     nonisolated static func meetingApps(_ users: [User], ignore: [String]) -> [String] {
-        users.filter { !$0.ids.contains(where: ignore.contains) }.map(\.name)
+        users.filter { !$0.ids.contains { systemListeners.contains($0) || ignore.contains($0) } }.map(\.name)
     }
 
     // MARK: CoreAudio

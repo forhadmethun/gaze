@@ -17,6 +17,7 @@ The versions below are the releases described in `docs/superpowers/plans/`. The 
 
 ### Fixed
 
+- Breaks no longer end a few seconds after they start when "Hey Siri" is on. Siri's listener opens the microphone whenever the speakers play a sound, and Gaze took its own break-start sound for a call.
 - Smart Pause no longer stays stuck on "Meeting" or "Camera" after a call ends. The microphone and camera signals were purely event-driven, so a dropped "stopped" notification (across sleep, or when `coreaudiod` or the camera daemon restarts) froze the last "in use" state and the timer never resumed. Both signals now re-read the state every 5 seconds and re-register their listeners on wake.
 
 ## [3.0.0] - 2026-12-14
