@@ -13,6 +13,7 @@ The versions below are the releases described in `docs/superpowers/plans/`. The 
 - Combine reminders (Reminders, off by default): a reminder due within the next minute shows with the one due now.
 - Three drawn animated backgrounds: Starfield, Embers and Waves. They ignore the blur setting, and show a still frame in the gallery and with Reduce Motion.
 - Encouragement on the break screen (Appearance › Messages, on by default): one proverb, quote or tip under the break idea, from about 300 built-in lines. "Fetch new quotes online" (off by default) adds new quotes from ZenQuotes once a day. It is the only time Gaze uses the network, and turning it off deletes the saved quotes.
+- `make release-clt` builds and installs Gaze with only the Command Line Tools, for Macs without Xcode. Siri and Shortcuts actions are not available in that build.
 
 ### Fixed
 

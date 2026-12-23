@@ -106,6 +106,14 @@ make release    # builds Release and installs /Applications/Gaze.app
 open /Applications/Gaze.app
 ```
 
+### Without Xcode
+
+```sh
+make release-clt    # builds, installs and opens /Applications/Gaze.app
+```
+
+This needs only the Command Line Tools (`xcode-select --install`) with a macOS 26 SDK, not Xcode or XcodeGen. It quits a running Gaze first. Siri and Shortcuts actions are not available in this build, because registering them needs Xcode.
+
 ### First launch of a self-signed app
 
 Gaze is signed with a self-signed certificate (see [Signing](#signing)) and is not notarized. The certificate is only trusted on the Mac that made it, so a Gaze built here may not open on another Mac. Clone and build there instead. If macOS blocks a copy that came from a `.dmg` or a download, Control-click the app, choose Open, and confirm. Gaze has no Dock icon: look for its eye icon in the menu bar. A short walk-through runs on first launch.
@@ -172,6 +180,7 @@ No Apple account is needed.
 | `make test` | Runs the package tests (`Packages/GazeKit`) |
 | `make run` | Builds and opens the Debug app, **Gaze Dev** |
 | `make release` | Builds Release and installs `/Applications/Gaze.app` |
+| `make release-clt` | Same without Xcode: builds with the Command Line Tools, installs and opens the app |
 | `make dmg` | Builds Release and writes `build/Gaze-3.0.0.dmg` |
 | `make screenshots` | Renders `docs/images/*.png` offscreen with `ImageRenderer` (no screen capture, no app launch) |
 | `make run-lockscreen` | Spike: Debug build with the private lock-screen widget |

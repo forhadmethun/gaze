@@ -1,6 +1,6 @@
 DD = build/DerivedData
 
-.PHONY: gen test run release run-lockscreen icon dmg screenshots
+.PHONY: gen test run release release-clt run-lockscreen icon dmg screenshots
 
 gen:
 	xcodegen generate
@@ -16,6 +16,10 @@ release: gen
 	xcodebuild -project Gaze.xcodeproj -scheme Gaze -configuration Release -derivedDataPath $(DD) build
 	rm -rf /Applications/Gaze.app
 	cp -R "$(DD)/Build/Products/Release/Gaze.app" /Applications/Gaze.app
+
+# Release build and install without Xcode, using only the Command Line Tools.
+release-clt:
+	scripts/release-clt.sh
 
 icon:
 	swift scripts/make-icon.swift App/Resources/Assets.xcassets/AppIcon.appiconset
